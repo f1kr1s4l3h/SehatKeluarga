@@ -83,5 +83,5 @@ Sumber: https://www.who.int/tools/child-growth-standards/standards
 
 ## Catatan data
 Angka kebutuhan gizi dan porsi MBG (`ServiceStore.giziTargets`, `MBG_SHARE`), jadwal Posyandu,
-dan menu adalah CONTOH. Verifikasi dengan AKG Kemenkes, pedoman Badan Gizi Nasional, dan
+& menu adalah CONTOH. Verifikasi dengan AKG Kemenkes, pedoman Badan Gizi Nasional, dan
 tenaga kesehatan sebelum dipakai sungguhan.
