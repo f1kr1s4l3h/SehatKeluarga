@@ -18,8 +18,16 @@ Belum terhubung ke server, database cloud, akun sungguhan, atau data resmi WHO/K
 Data awal dan status imunisasi merupakan data contoh dan perlu diverifikasi tenaga kesehatan.
 
 ## Fitur
-Login/register demo, dashboard, tambah pemeriksaan, riwayat pengukuran, grafik sederhana,
-jadwal imunisasi dengan filter status, profil anak, tambah anak, dan logout.
+Login/register demo, dashboard, tambah pemeriksaan, riwayat pengukuran, jadwal imunisasi, profil anak, dan logout.
+
+### Fitur inti (versi 3)
+- **Multi-anak dengan profil lengkap**: nama, tanggal lahir, jenis kelamin, berat/panjang lahir. Pemeriksaan,
+  imunisasi, dan kunjungan Posyandu tersimpan per anak; ganti anak lewat chip di Beranda atau halaman Profil.
+- **Status gizi standar WHO**: z-score BB/U, PB-TB/U, dan BB/PB-TB dari tabel LMS resmi WHO 2006 (0–60 bulan),
+  diklasifikasi mengikuti Permenkes No. 2 Tahun 2020. Grafik pertumbuhan menampilkan kurva median, ±2 SD, dan ±3 SD.
+- **Jadwal imunisasi otomatis** dari tanggal lahir; status Belum/Sudah/Terlewat dihitung otomatis.
+- **Pengingat sungguhan** (AlarmManager + notifikasi): imunisasi H-3/H-1/hari-H, kegiatan Posyandu, dan bulan vitamin A.
+  Pusat notifikasi (ikon lonceng) memuat peringatan, daftar pengingat terjadwal, dan tombol uji notifikasi.
 
 ### Modul layanan (baru)
 Tab **Layanan** berisi hub modul. Modul yang sudah ada:
@@ -45,7 +53,14 @@ Tab **Layanan** berisi hub modul. Modul yang sudah ada:
 ## Struktur kode
 | File | Isi |
 |---|---|
-| `MainActivity.kt` | Navigasi utama, beranda, pertumbuhan, imunisasi, profil |
+| `MainActivity.kt` | Aktivitas, status aplikasi, navigasi, layar login |
+| `Screens.kt` | Beranda, pertumbuhan, imunisasi, profil, dialog pemeriksaan/anak |
+| `Who.kt` | Perhitungan z-score WHO (LMS), klasifikasi status gizi, kurva |
+| `Immunization.kt` | Jadwal imunisasi dasar dan status otomatis |
+| `Reminders.kt` | Perencana pengingat, AlarmManager, notifikasi, receiver boot |
+| `Notifications.kt` / `Alerts.kt` | Pusat notifikasi dan peringatan dini |
+| `Repo.kt` / `Dates.kt` | Penyimpanan anak/pemeriksaan/imunisasi dan utilitas tanggal |
+| `GrowthUi.kt` | Grafik kurva WHO, pemilih tanggal, baris indikator |
 | `Services.kt` | Registri modul (`serviceModules`), hub layanan, komponen bersama |
 | `Posyandu.kt` / `Mbg.kt` | Layar tiap modul |
 | `Models.kt` | Data class modul |
@@ -57,6 +72,14 @@ Tab **Layanan** berisi hub modul. Modul yang sudah ada:
 1. Tambah satu baris `ServiceModule(...)` di `serviceModules` (`Services.kt`).
 2. Buat layar Compose dan data class/penyimpanannya.
 3. Daftarkan id modul di `when (servicePage)` pada `MainActivity.kt`.
+
+## Data standar WHO
+`app/src/main/assets/who/*.csv` berisi tabel LMS resmi WHO Child Growth Standards (weight-for-age,
+length/height-for-age, weight-for-length, weight-for-height; laki-laki `_b`, perempuan `_g`).
+Sumber: https://www.who.int/tools/child-growth-standards/standards
+
+## Menjalankan tes
+`./gradlew :app:testDebugUnitTest` (z-score dicocokkan dengan nilai SD pada tabel WHO).
 
 ## Catatan data
 Angka kebutuhan gizi dan porsi MBG (`ServiceStore.giziTargets`, `MBG_SHARE`), jadwal Posyandu,

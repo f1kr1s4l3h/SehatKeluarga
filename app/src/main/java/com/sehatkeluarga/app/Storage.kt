@@ -16,29 +16,34 @@ class ServiceStore(private val prefs: SharedPreferences) {
         "Posyandu Melati 3", "RW 05, Kelurahan Contoh", "Bu Sri (kader)", "0812-0000-0000"
     )
 
-    fun loadEvents(): List<PosyanduEvent> = prefs.loadList(
-        "pos_events",
-        listOf(
-            PosyanduEvent("Penimbangan & imunisasi bulanan", "18 Des 2026", "08.00", "Balai RW 05", true),
-            PosyanduEvent("Kelas ibu hamil", "08 Jan 2027", "09.00", "Balai RW 05", false),
-            PosyanduEvent("Pemberian makanan tambahan (PMT)", "15 Jan 2027", "08.30", "Balai RW 05", false),
-            PosyanduEvent("Bulan vitamin A", "10 Feb 2027", "08.00", "Balai RW 05", false)
-        )
-    ) { o -> PosyanduEvent(o.optString("title"), o.optString("date"), o.optString("time"), o.optString("place"), o.optBoolean("remind")) }
+    /** Jadwal contoh dibuat relatif terhadap hari ini supaya pengingatnya langsung bisa dicoba. */
+    fun loadEvents(): List<PosyanduEvent> {
+        val t = Day.today()
+        return prefs.loadList(
+            "pos_events",
+            listOf(
+                PosyanduEvent("Penimbangan & imunisasi bulanan", t.plusDays(2).str(), "08.00", "Balai RW 05", true),
+                PosyanduEvent("Kelas ibu hamil", t.plusDays(19).str(), "09.00", "Balai RW 05", false),
+                PosyanduEvent("Pemberian makanan tambahan (PMT)", t.plusDays(26).str(), "08.30", "Balai RW 05", false),
+                PosyanduEvent("Bulan vitamin A", t.plusDays(60).str(), "08.00", "Balai RW 05", false)
+            )
+        ) { o -> PosyanduEvent(o.optString("title"), o.optString("date"), o.optString("time"), o.optString("place"), o.optBoolean("remind")) }
+    }
 
     fun saveEvents(list: List<PosyanduEvent>) = prefs.saveList("pos_events", list) {
         JSONObject().put("title", it.title).put("date", it.date).put("time", it.time).put("place", it.place).put("remind", it.remind)
     }
 
-    fun loadVisits(): List<PosyanduVisit> = prefs.loadList(
-        "pos_visits",
-        listOf(
-            PosyanduVisit("20 Nov 2026", "12,1", "86,0", false, true, "PMT biskuit diterima."),
-            PosyanduVisit("18 Agu 2026", "11,8", "84,9", true, false, "Vitamin A biru/merah sesuai usia.")
-        )
+    /** Kunjungan disimpan per anak. Data contoh hanya untuk anak contoh (c1). */
+    fun loadVisits(childId: String): List<PosyanduVisit> = prefs.loadList(
+        "pos_visits_$childId",
+        if (childId == "c1") listOf(
+            PosyanduVisit("12 Nov 2026", "14,9", "98,6", false, true, "PMT biskuit diterima."),
+            PosyanduVisit("12 Agu 2026", "14,3", "96,5", true, false, "Vitamin A merah sesuai usia.")
+        ) else emptyList()
     ) { o -> PosyanduVisit(o.optString("date"), o.optString("weight"), o.optString("height"), o.optBoolean("vitA"), o.optBoolean("pmt"), o.optString("note")) }
 
-    fun saveVisits(list: List<PosyanduVisit>) = prefs.saveList("pos_visits", list) {
+    fun saveVisits(childId: String, list: List<PosyanduVisit>) = prefs.saveList("pos_visits_$childId", list) {
         JSONObject().put("date", it.date).put("weight", it.weight).put("height", it.height)
             .put("vitA", it.vitA).put("pmt", it.pmt).put("note", it.note)
     }
