@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -33,10 +34,11 @@ private val limaMeja = listOf(
 )
 
 @Composable
-fun PosyanduScreen(store: ServiceStore, childName: String, onAddMeasure: (Measure) -> Unit, onBack: () -> Unit) {
+fun PosyanduScreen(store: ServiceStore, child: Child, onAddMeasure: (Measure) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
     var tab by remember { mutableStateOf(0) }
     var events by remember { mutableStateOf(store.loadEvents()) }
-    var visits by remember { mutableStateOf(store.loadVisits()) }
+    var visits by remember(child.id) { mutableStateOf(store.loadVisits(child.id)) }
     var showAdd by remember { mutableStateOf(false) }
     val info = store.posyanduInfo
     BackHandler(onBack = onBack)
@@ -109,6 +111,7 @@ fun PosyanduScreen(store: ServiceStore, childName: String, onAddMeasure: (Measur
                                         onCheckedChange = { on ->
                                             events = events.toMutableList().also { it[idx] = it[idx].copy(remind = on) }
                                             store.saveEvents(events)
+                                            Reminders.rescheduleAll(context)
                                         },
                                         colors = SwitchDefaults.colors(
                                             checkedTrackColor = Green,
@@ -122,7 +125,7 @@ fun PosyanduScreen(store: ServiceStore, childName: String, onAddMeasure: (Measur
                             }
                         }
                     }
-                    item { InfoNote("Pengingat saat ini hanya disimpan sebagai penanda. Notifikasi otomatis dapat ditambahkan dengan WorkManager.") }
+                    item { InfoNote("Kegiatan yang diberi pengingat akan memunculkan notifikasi H-1 pukul 08.00 dan 1 jam sebelum mulai. Atur izin dan uji notifikasi di menu lonceng di Beranda.") }
                 }
                 1 -> {
                     item {
@@ -189,11 +192,11 @@ fun PosyanduScreen(store: ServiceStore, childName: String, onAddMeasure: (Measur
 
     if (showAdd) {
         AddVisitDialog(
-            childName = childName,
+            childName = child.name,
             onDismiss = { showAdd = false },
             onSave = { v, sync ->
                 visits = listOf(v) + visits
-                store.saveVisits(visits)
+                store.saveVisits(child.id, visits)
                 if (sync) onAddMeasure(Measure(v.date, v.weight, v.height, "", "Dari kunjungan Posyandu. ${v.note}".trim()))
                 showAdd = false
             }
@@ -203,7 +206,7 @@ fun PosyanduScreen(store: ServiceStore, childName: String, onAddMeasure: (Measur
 
 @Composable
 private fun AddVisitDialog(childName: String, onDismiss: () -> Unit, onSave: (PosyanduVisit, Boolean) -> Unit) {
-    var date by remember { mutableStateOf("13 Des 2026") }
+    var date by remember { mutableStateOf(Day.today().str()) }
     var weight by remember { mutableStateOf("") }
     var height by remember { mutableStateOf("") }
     var vitA by remember { mutableStateOf(false) }
@@ -217,7 +220,7 @@ private fun AddVisitDialog(childName: String, onDismiss: () -> Unit, onSave: (Po
         onDismiss = onDismiss,
         onConfirm = { if (weight.isNotBlank() && height.isNotBlank()) onSave(PosyanduVisit(date, weight, height, vitA, pmt, note), sync) }
     ) {
-        Field("Tanggal", date, { date = it }, "Tanggal", leading = Icons.Default.CalendarMonth)
+        DateField("Tanggal kunjungan", date, { date = it })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { Field("Berat (kg)", weight, { weight = it }, "12,1", keyboardType = KeyboardType.Decimal) }
             Box(Modifier.weight(1f)) { Field("Tinggi (cm)", height, { height = it }, "86,0", keyboardType = KeyboardType.Decimal) }
