@@ -1,6 +1,7 @@
 package com.sehatkeluarga.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -112,6 +113,7 @@ object Reminders {
     }
 
     /** Menampilkan notifikasi sekarang juga (dipakai receiver dan tombol uji). */
+    @SuppressLint("MissingPermission")
     fun show(ctx: Context, id: Int, title: String, text: String) {
         ensureChannel(ctx)
         if (!canNotify(ctx)) return

@@ -271,6 +271,61 @@ class ServiceStore(private val prefs: SharedPreferences) {
         JSONObject().put("date", it.date).put("menu", it.menu).put("eaten", it.eaten)
             .put("rating", it.rating).put("complaint", it.complaint)
     }
+
+    fun updateChild(id: String, name: String, birthDate: String, gender: String, parent: String, posyandu: String = posyanduInfo.name) {
+        val list = loadChildren().map { if (it.id == id) it.copy(name = name.trim(), birthDate = normalizeIdDate(birthDate), gender = gender, parent = parent.trim(), posyandu = posyandu) else it }
+        saveChildren(list)
+    }
+
+    fun deleteChild(id: String) {
+        val list = loadChildren().filter { it.id != id }
+        saveChildren(list)
+    }
+
+    fun deleteMeasure(childId: String, m: Measure) {
+        val list = loadMeasures(childId).filter { it != m }
+        saveMeasures(childId, list)
+    }
+
+    fun loadGiven(): Map<String, String> {
+        val raw = prefs.getString("vacc_given", null)
+        if (raw == null) {
+            val seeded = Immunization.schedule.filter { it.ageMonths <= 12 }.associate {
+                Immunization.givenKey("c1", it.key) to (Day.parse("12 Mei 2023")!!.plusMonths(it.ageMonths).str())
+            }
+            saveGiven(seeded)
+            return seeded
+        }
+        return try {
+            val o = JSONObject(raw)
+            o.keys().asSequence().associateWith { o.getString(it) }
+        } catch (_: Exception) { emptyMap() }
+    }
+
+    fun saveGiven(map: Map<String, String>) {
+        val o = JSONObject()
+        map.forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("vacc_given", o.toString()).apply()
+    }
+
+    fun markVaccine(childId: String, key: String, date: String?) {
+        val given = loadGiven().toMutableMap()
+        val fullKey = Immunization.givenKey(childId, key)
+        if (date != null) given[fullKey] = date else given.remove(fullKey)
+        saveGiven(given)
+    }
+
+    fun loadVaccineDates(childId: String): Map<String, String> {
+        val prefix = "$childId#"
+        return loadGiven().filterKeys { it.startsWith(prefix) }.mapKeys { it.key.substringAfter('#') }
+    }
+
+    var remindersOn: Boolean
+        get() = prefs.getBoolean("reminders_on", true)
+        set(v) { prefs.edit().putBoolean("reminders_on", v).apply() }
+
+    val events: List<PosyanduEvent>
+        get() = loadEvents()
 }
 
 private fun <T> SharedPreferences.loadList(key: String, defaults: List<T>, parse: (JSONObject) -> T): List<T> {

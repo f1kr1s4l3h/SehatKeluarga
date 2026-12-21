@@ -29,35 +29,8 @@ enum class UserRole(val id: String, val label: String, val short: String, val de
 data class Session(val loggedIn: Boolean, val role: UserRole, val name: String)
 
 // ==================================================================
-// Data anak
+// Data anak & layanan
 // ==================================================================
-
-/** Satu anak (sasaran). Satu akun orang tua bisa punya lebih dari satu anak. */
-data class Child(
-    val id: String,
-    val name: String,
-    val birthDate: String,      // contoh: "12 Mei 2023"
-    val gender: String,         // "Perempuan" / "Laki-laki"
-    val parent: String,         // nama orang tua / wali
-    val posyandu: String = "",  // posyandu tempat anak terdaftar
-    val note: String = ""
-)
-
-/** Hasil pengukuran/pemeriksaan anak. [source] menandai siapa yang mencatat. */
-data class Measure(
-    val date: String,
-    val weight: String,
-    val height: String,
-    val head: String,
-    val note: String,
-    val source: String = SRC_PARENT
-) {
-    companion object {
-        const val SRC_PARENT = "Orang tua"
-        const val SRC_POSYANDU = "Posyandu"
-        const val SRC_BGN = "Badan Gizi Nasional"
-    }
-}
 
 /** Jadwal & status imunisasi. */
 data class Vaccine(val name: String, val dose: String, val date: String, val status: String)

@@ -488,60 +488,7 @@ internal fun Float.fmt1(): String = String.format(java.util.Locale.US, "%.1f", t
 // Komponen tambahan (versi 3)
 // ==================================================================
 
-/**
- * Kolom tanggal yang membuka kalender Material3 saat disentuh.
- * Nilai disimpan dalam format aplikasi, mis. "12 Mei 2023".
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DateField(
-    label: String,
-    value: String,
-    onChange: (String) -> Unit,
-    placeholder: String = "Pilih tanggal",
-    modifier: Modifier = Modifier
-) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier.fillMaxWidth()) {
-        Field(
-            label, value, {}, placeholder,
-            leading = Icons.Default.CalendarMonth,
-            readOnly = true,
-            trailing = { Icon(Icons.Default.EditCalendar, "Pilih tanggal", tint = Green) }
-        )
-        Box(
-            Modifier
-                .matchParentSize()
-                .clip(RoundedCornerShape(16.dp))
-                .clickable { open = true }
-        )
-    }
-    if (open) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = idDateToMillis(value) ?: System.currentTimeMillis()
-        )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { onChange(millisToIdDate(it)) }
-                    open = false
-                }) { Text("Pilih", color = Green, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal", color = Muted) } },
-            colors = DatePickerDefaults.colors(containerColor = Color.White)
-        ) {
-            DatePicker(
-                state = state,
-                colors = DatePickerDefaults.colors(
-                    containerColor = Color.White,
-                    selectedDayContainerColor = Green,
-                    todayDateBorderColor = Green
-                )
-            )
-        }
-    }
-}
+
 
 /** Avatar bulat berisi inisial nama anak; warna mengikuti jenis kelamin. */
 @Composable

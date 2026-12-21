@@ -8,19 +8,34 @@ import org.json.JSONObject
 data class Child(
     val id: String,
     val name: String,
-    val dob: String,
-    val gender: String,
+    val birthDate: String = "12 Mei 2023",
+    val gender: String = "Perempuan",
+    val parent: String = "",
+    val posyandu: String = "",
+    val note: String = "",
     val birthWeight: String = "",
     val birthLength: String = ""
 ) {
-    val genderLabel get() = if (gender == "L") "Laki-laki" else "Perempuan"
+    val dob: String get() = birthDate
+    val genderLabel get() = if (gender == "L" || gender.startsWith("L", true)) "Laki-laki" else "Perempuan"
 }
 
 /** Hasil pemeriksaan. [childId] mengikat data ke satu anak. */
 data class Measure(
-    val date: String, val weight: String, val height: String, val head: String, val note: String,
-    val childId: String = ""
-)
+    val date: String,
+    val weight: String,
+    val height: String,
+    val head: String,
+    val note: String,
+    val childId: String = "",
+    val source: String = SRC_PARENT
+) {
+    companion object {
+        const val SRC_PARENT = "Orang tua"
+        const val SRC_POSYANDU = "Posyandu"
+        const val SRC_BGN = "Badan Gizi Nasional"
+    }
+}
 
 /** Urutan terbaru dulu berdasarkan tanggal sebenarnya (bukan urutan input). */
 fun List<Measure>.newestFirst(): List<Measure> = sortedByDescending { Day.parse(it.date)?.epoch() ?: Long.MIN_VALUE }
