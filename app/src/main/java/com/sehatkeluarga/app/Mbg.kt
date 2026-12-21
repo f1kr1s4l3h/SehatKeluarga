@@ -18,28 +18,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Asumsi: satu porsi MBG memenuhi ± 30% kebutuhan harian. CONTOH, sesuaikan dengan pedoman resmi. */
 private const val MBG_SHARE = 0.30f
 
+/**
+ * Layar MBG untuk orang tua: rencana gizi dari Badan Gizi Nasional, menu mingguan,
+ * catatan makan anak, dan pemenuhan gizi tiap menu.
+ */
 @Composable
-fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
+fun MbgScreen(store: ServiceStore, child: Child, plan: NutritionPlan?, onBack: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
-    var menus by remember { mutableStateOf(store.loadMenus()) }
-    var logs by remember { mutableStateOf(store.loadMbgLogs()) }
-    var targetIdx by remember { mutableStateOf(store.mbgTarget) }
+    val menus = remember { store.loadMenus() }
+    var logs by remember(child.id) { mutableStateOf(store.loadMbgLogs(child.id)) }
+    var targetIdx by remember(child.id) { mutableStateOf(targetIndexForAge(child.birthDate)) }
     var allergy by remember { mutableStateOf(store.allergy) }
-    var showMenu by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     val target = store.giziTargets[targetIdx]
+    // Bila BGN sudah menetapkan kebutuhan anak, angka itu yang dipakai sebagai acuan.
+    val dailyKcal = plan?.kcal ?: target.kcal
+    val dailyProtein = plan?.protein ?: target.protein
     BackHandler(onBack = onBack)
 
     Column(Modifier.fillMaxSize()) {
-        ServiceHeader("Makan Bergizi Gratis", "Menu, catatan makan, dan gizi", onBack, icon = Icons.Default.Restaurant) {
-            SegmentedTabs(listOf("Menu", "Catatan", "Gizi"), tab, { tab = it }, onDark = true)
+        ServiceHeader("Makan Bergizi Gratis", child.name, onBack, icon = Icons.Default.Restaurant) {
+            SegmentedTabs(listOf("Rencana", "Menu", "Catatan", "Gizi"), tab, { tab = it }, onDark = true)
         }
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -47,7 +52,53 @@ fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (tab) {
+                // ---------------- Rencana gizi dari BGN ----------------
                 0 -> {
+                    if (plan == null) {
+                        item {
+                            EmptyState(
+                                Icons.Default.Restaurant, "Belum ada rencana gizi",
+                                "Petugas Badan Gizi Nasional belum menyusun rencana gizi untuk ${child.name}. " +
+                                    "Rencana akan muncul di sini setelah pemeriksaan dinilai."
+                            )
+                        }
+                        item {
+                            InfoNote("Sementara itu, Anda tetap bisa melihat menu MBG dan mencatat makan harian anak.")
+                        }
+                    } else {
+                        item { SectionHeader("Panduan gizi untuk ${child.name}") }
+                        item { NutritionPlanCard(plan) }
+                        item {
+                            AppCard(radius = 22.dp) {
+                                Text("Yang perlu disiapkan orang tua", fontWeight = FontWeight.Bold, color = Ink, fontSize = 15.sp)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "MBG menanggung ± ${(MBG_SHARE * 100).toInt()}% kebutuhan harian. Sisanya disiapkan di rumah.",
+                                    fontSize = 12.sp, color = Muted, lineHeight = 17.sp
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                                    StatBox(
+                                        "Energi dari rumah",
+                                        "${(plan.kcal * (1 - MBG_SHARE)).toInt()} kkal",
+                                        Modifier.weight(1f).fillMaxHeight(), Icons.Default.Home, Coral
+                                    )
+                                    StatBox(
+                                        "Protein dari rumah",
+                                        "${(plan.protein * (1 - MBG_SHARE)).toInt()} g",
+                                        Modifier.weight(1f).fillMaxHeight(), Icons.Default.Egg, Green
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            InfoNote("Panduan disusun ${plan.officer} pada ${plan.date}. Diskusikan kembali bila kondisi anak berubah.")
+                        }
+                    }
+                }
+
+                // ---------------- Menu mingguan ----------------
+                1 -> {
                     item {
                         AppCard(radius = 22.dp, padding = PaddingValues(14.dp), elevation = 6.dp) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,6 +112,9 @@ fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
                             Spacer(Modifier.height(10.dp))
                             Field("Alergi makanan (pisahkan dengan koma)", allergy, { allergy = it; store.allergy = it }, "mis. udang, telur")
                         }
+                    }
+                    if (plan != null && plan.avoid.isNotBlank()) {
+                        item { HighlightBox(Icons.Default.Warning, "Dibatasi sesuai rencana gizi", plan.avoid, Red) }
                     }
                     item { SectionHeader("Menu minggu ini") }
                     items(menus) { m ->
@@ -97,9 +151,19 @@ fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
                             }
                         }
                     }
-                    item { SoftButton("Tambah Menu", icon = Icons.Default.Add) { showMenu = true } }
+                    if (menus.isEmpty()) {
+                        item {
+                            EmptyState(
+                                Icons.Default.RestaurantMenu, "Menu belum tersedia",
+                                "Menu mingguan disusun oleh Badan Gizi Nasional.", tint = Orange
+                            )
+                        }
+                    }
+                    item { InfoNote("Menu dikelola oleh Badan Gizi Nasional. Sampaikan keluhan lewat tab Catatan.") }
                 }
-                1 -> {
+
+                // ---------------- Catatan makan ----------------
+                2 -> {
                     val avg = if (logs.isEmpty()) 0.0 else logs.map { it.rating }.average()
                     item {
                         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -110,6 +174,14 @@ fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
                     }
                     item { GradientButton("Catat Makan Hari Ini", icon = Icons.Default.Add) { showLog = true } }
                     item { SectionHeader("Riwayat makan") }
+                    if (logs.isEmpty()) {
+                        item {
+                            EmptyState(
+                                Icons.Default.RestaurantMenu, "Belum ada catatan",
+                                "Catat porsi yang dihabiskan anak agar petugas tahu menu mana yang cocok."
+                            )
+                        }
+                    }
                     items(logs) { l ->
                         val c = when (l.eaten) { "Habis" -> Green; "Sebagian" -> Orange; else -> Red }
                         AppCard(radius = 20.dp, padding = PaddingValues(14.dp), elevation = 6.dp) {
@@ -138,6 +210,8 @@ fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
                         }
                     }
                 }
+
+                // ---------------- Pemenuhan gizi ----------------
                 else -> {
                     item { SectionHeader("Kelompok sasaran") }
                     item {
@@ -148,30 +222,31 @@ fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
                         }
                     }
                     item {
-                        run {
-                            Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(BrandGradient).padding(18.dp)
-                            ) {
-                                Text(target.label, color = Color.White.copy(alpha = .85f), fontSize = 12.sp)
-                                Text("Target satu porsi MBG", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                Spacer(Modifier.height(12.dp))
-                                Row {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("${(target.kcal * MBG_SHARE).toInt()} kkal", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                                        Text("dari ${target.kcal} kkal/hari", color = Color.White.copy(alpha = .8f), fontSize = 11.sp)
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text("${"%.1f".format(target.protein * MBG_SHARE)} g", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                                        Text("protein dari ${target.protein} g/hari", color = Color.White.copy(alpha = .8f), fontSize = 11.sp)
-                                    }
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(BrandGradient).padding(18.dp)
+                        ) {
+                            Text(
+                                if (plan != null) "Ditetapkan Badan Gizi Nasional untuk ${child.name}" else target.label,
+                                color = Color.White.copy(alpha = .85f), fontSize = 12.sp
+                            )
+                            Text("Target satu porsi MBG", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Row {
+                                Column(Modifier.weight(1f)) {
+                                    Text("${(dailyKcal * MBG_SHARE).toInt()} kkal", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                                    Text("dari $dailyKcal kkal/hari", color = Color.White.copy(alpha = .8f), fontSize = 11.sp)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("${"%.1f".format(dailyProtein * MBG_SHARE)} g", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                                    Text("protein dari $dailyProtein g/hari", color = Color.White.copy(alpha = .8f), fontSize = 11.sp)
                                 }
                             }
                         }
                     }
                     item { SectionHeader("Pemenuhan per menu") }
                     items(menus) { m ->
-                        val kPct = m.kcal / (target.kcal * MBG_SHARE)
-                        val pPct = m.protein / (target.protein * MBG_SHARE)
+                        val kPct = m.kcal / (dailyKcal * MBG_SHARE)
+                        val pPct = m.protein / (dailyProtein * MBG_SHARE)
                         AppCard(radius = 20.dp, padding = PaddingValues(16.dp), elevation = 6.dp) {
                             Text(m.day, fontWeight = FontWeight.Bold, color = Ink, fontSize = 15.sp)
                             Spacer(Modifier.height(10.dp))
@@ -180,18 +255,29 @@ fun MbgScreen(store: ServiceStore, onBack: () -> Unit) {
                             CoverageBar("Protein", pPct)
                         }
                     }
-                    item { InfoNote("Angka kebutuhan dan porsi hanyalah contoh. Verifikasi dengan AKG Kemenkes, pedoman Badan Gizi Nasional, atau ahli gizi.") }
+                    item {
+                        InfoNote(
+                            "Angka kebutuhan dan porsi hanyalah contoh. Verifikasi dengan AKG Kemenkes, " +
+                                "pedoman Badan Gizi Nasional, atau ahli gizi."
+                        )
+                    }
                 }
             }
         }
     }
 
-    if (showMenu) AddMenuDialog(onDismiss = { showMenu = false }, onSave = { m ->
-        menus = menus + m; store.saveMenus(menus); showMenu = false
-    })
-    if (showLog) AddMbgLogDialog(defaultMenu = menus.firstOrNull()?.day ?: "", onDismiss = { showLog = false }, onSave = { l ->
-        logs = listOf(l) + logs; store.saveMbgLogs(logs); showLog = false
-    })
+    if (showLog) {
+        AddMbgLogDialog(
+            child = child,
+            defaultMenu = menus.firstOrNull()?.day ?: "",
+            onDismiss = { showLog = false },
+            onSave = { l ->
+                logs = listOf(l) + logs
+                store.saveMbgLogs(child.id, logs)
+                showLog = false
+            }
+        )
+    }
 }
 
 private fun allergenIn(items: String, allergy: String): String? =
@@ -215,46 +301,24 @@ private fun CoverageBar(label: String, pct: Float) {
 }
 
 @Composable
-private fun AddMenuDialog(onDismiss: () -> Unit, onSave: (MbgMenu) -> Unit) {
-    var day by remember { mutableStateOf("") }
-    var items by remember { mutableStateOf("") }
-    var kcal by remember { mutableStateOf("") }
-    var protein by remember { mutableStateOf("") }
-    FormDialog(
-        title = "Tambah Menu",
-        icon = Icons.Default.RestaurantMenu,
-        onDismiss = onDismiss,
-        onConfirm = {
-            val k = kcal.toIntOrNull(); val p = protein.toIntOrNull()
-            if (day.isNotBlank() && items.isNotBlank() && k != null && p != null) onSave(MbgMenu(day, items, k, p))
-        }
-    ) {
-        Field("Hari / tanggal", day, { day = it }, "Senin", leading = Icons.Default.CalendarMonth)
-        Field("Komponen menu", items, { items = it }, "Nasi, ayam, sayur, buah", singleLine = false, minLines = 2)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { Field("Kkal", kcal, { kcal = it }, "550", keyboardType = KeyboardType.Number) }
-            Box(Modifier.weight(1f)) { Field("Protein (g)", protein, { protein = it }, "20", keyboardType = KeyboardType.Number) }
-        }
-    }
-}
-
-@Composable
-private fun AddMbgLogDialog(defaultMenu: String, onDismiss: () -> Unit, onSave: (MbgLog) -> Unit) {
-    var date by remember { mutableStateOf("13 Des 2026") }
+private fun AddMbgLogDialog(child: Child, defaultMenu: String, onDismiss: () -> Unit, onSave: (MbgLog) -> Unit) {
+    var date by remember { mutableStateOf(todayId()) }
     var menu by remember { mutableStateOf(defaultMenu) }
     var eaten by remember { mutableStateOf("Habis") }
     var rating by remember { mutableStateOf(4) }
     var complaint by remember { mutableStateOf("") }
+    val options = listOf("Habis", "Sebagian", "Tidak")
     FormDialog(
         title = "Catat Makan MBG",
+        subtitle = child.name,
         icon = Icons.Default.Restaurant,
         onDismiss = onDismiss,
-        onConfirm = { if (date.isNotBlank() && menu.isNotBlank()) onSave(MbgLog(date, menu, eaten, rating, complaint)) }
+        onConfirm = { if (menu.isNotBlank()) onSave(MbgLog(normalizeIdDate(date), menu.trim(), eaten, rating, complaint.trim())) }
     ) {
-        Field("Tanggal", date, { date = it }, "Tanggal", leading = Icons.Default.CalendarMonth)
+        DateField("Tanggal", date, { date = it })
         Field("Menu (hari)", menu, { menu = it }, "Senin")
         Text("Porsi dihabiskan", fontSize = 12.sp, color = Muted)
-        SegmentedTabs(listOf("Habis", "Sebagian", "Tidak"), listOf("Habis", "Sebagian", "Tidak").indexOf(eaten), { eaten = listOf("Habis", "Sebagian", "Tidak")[it] })
+        SegmentedTabs(options, options.indexOf(eaten).coerceAtLeast(0), { eaten = options[it] })
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Rating", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.width(8.dp))

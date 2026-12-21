@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -35,16 +34,15 @@ private val limaMeja = listOf(
 
 @Composable
 fun PosyanduScreen(store: ServiceStore, child: Child, onAddMeasure: (Measure) -> Unit, onBack: () -> Unit) {
-    val context = LocalContext.current
     var tab by remember { mutableStateOf(0) }
     var events by remember { mutableStateOf(store.loadEvents()) }
-    var visits by remember(child.id) { mutableStateOf(store.loadVisits(child.id)) }
+    var visits by remember { mutableStateOf(store.loadVisits(child.id)) }
     var showAdd by remember { mutableStateOf(false) }
     val info = store.posyanduInfo
     BackHandler(onBack = onBack)
 
     Column(Modifier.fillMaxSize()) {
-        ServiceHeader("Posyandu", info.name, onBack, icon = Icons.Default.LocalHospital) {
+        ServiceHeader("Posyandu", "${info.name} • ${child.name}", onBack, icon = Icons.Default.LocalHospital) {
             SegmentedTabs(listOf("Jadwal", "Kunjungan", "5 Meja"), tab, { tab = it }, onDark = true)
         }
         LazyColumn(
@@ -111,7 +109,6 @@ fun PosyanduScreen(store: ServiceStore, child: Child, onAddMeasure: (Measure) ->
                                         onCheckedChange = { on ->
                                             events = events.toMutableList().also { it[idx] = it[idx].copy(remind = on) }
                                             store.saveEvents(events)
-                                            Reminders.rescheduleAll(context)
                                         },
                                         colors = SwitchDefaults.colors(
                                             checkedTrackColor = Green,
@@ -125,7 +122,7 @@ fun PosyanduScreen(store: ServiceStore, child: Child, onAddMeasure: (Measure) ->
                             }
                         }
                     }
-                    item { InfoNote("Kegiatan yang diberi pengingat akan memunculkan notifikasi H-1 pukul 08.00 dan 1 jam sebelum mulai. Atur izin dan uji notifikasi di menu lonceng di Beranda.") }
+                    item { InfoNote("Pengingat saat ini hanya disimpan sebagai penanda. Notifikasi otomatis dapat ditambahkan dengan WorkManager.") }
                 }
                 1 -> {
                     item {
@@ -143,7 +140,10 @@ fun PosyanduScreen(store: ServiceStore, child: Child, onAddMeasure: (Measure) ->
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text("${v.weight} kg  •  ${v.height} cm", fontWeight = FontWeight.Bold, color = Ink, fontSize = 15.sp)
-                                    Text(v.date, fontSize = 12.sp, color = Muted)
+                                    Text(
+                                        listOfNotNull(v.date, v.head.takeIf { it.isNotBlank() }?.let { "LK $it cm" }).joinToString(" • "),
+                                        fontSize = 12.sp, color = Muted
+                                    )
                                 }
                             }
                             if (v.vitA || v.pmt) {
@@ -192,12 +192,14 @@ fun PosyanduScreen(store: ServiceStore, child: Child, onAddMeasure: (Measure) ->
 
     if (showAdd) {
         AddVisitDialog(
-            childName = child.name,
+            child = child,
             onDismiss = { showAdd = false },
             onSave = { v, sync ->
                 visits = listOf(v) + visits
                 store.saveVisits(child.id, visits)
-                if (sync) onAddMeasure(Measure(v.date, v.weight, v.height, "", "Dari kunjungan Posyandu. ${v.note}".trim()))
+                if (sync) onAddMeasure(
+                    Measure(v.date, v.weight, v.height, v.head, "Dari kunjungan Posyandu. ${v.note}".trim(), Measure.SRC_PARENT)
+                )
                 showAdd = false
             }
         )
@@ -205,26 +207,31 @@ fun PosyanduScreen(store: ServiceStore, child: Child, onAddMeasure: (Measure) ->
 }
 
 @Composable
-private fun AddVisitDialog(childName: String, onDismiss: () -> Unit, onSave: (PosyanduVisit, Boolean) -> Unit) {
-    var date by remember { mutableStateOf(Day.today().str()) }
+private fun AddVisitDialog(child: Child, onDismiss: () -> Unit, onSave: (PosyanduVisit, Boolean) -> Unit) {
+    var date by remember { mutableStateOf(todayId()) }
     var weight by remember { mutableStateOf("") }
     var height by remember { mutableStateOf("") }
+    var head by remember { mutableStateOf("") }
     var vitA by remember { mutableStateOf(false) }
     var pmt by remember { mutableStateOf(false) }
     var sync by remember { mutableStateOf(true) }
     var note by remember { mutableStateOf("") }
     FormDialog(
         title = "Catat Kunjungan",
-        subtitle = childName,
+        subtitle = "${child.name} • ${ageText(child.birthDate)}",
         icon = Icons.Default.LocalHospital,
         onDismiss = onDismiss,
-        onConfirm = { if (weight.isNotBlank() && height.isNotBlank()) onSave(PosyanduVisit(date, weight, height, vitA, pmt, note), sync) }
+        onConfirm = {
+            if (weight.isNotBlank() && height.isNotBlank())
+                onSave(PosyanduVisit(normalizeIdDate(date), weight.trim(), height.trim(), head.trim(), vitA, pmt, note.trim()), sync)
+        }
     ) {
-        DateField("Tanggal kunjungan", date, { date = it })
+        DateField("Tanggal", date, { date = it })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { Field("Berat (kg)", weight, { weight = it }, "12,1", keyboardType = KeyboardType.Decimal) }
             Box(Modifier.weight(1f)) { Field("Tinggi (cm)", height, { height = it }, "86,0", keyboardType = KeyboardType.Decimal) }
         }
+        Field("Lingkar kepala (cm)", head, { head = it }, "47,1", keyboardType = KeyboardType.Decimal)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Bg).padding(vertical = 4.dp)) {
             CheckRow("Mendapat vitamin A", vitA) { vitA = it }
             CheckRow("Mendapat PMT", pmt) { pmt = it }

@@ -5,50 +5,224 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Lapisan penyimpanan lokal untuk modul layanan (Posyandu, MBG).
- * Saat dikembangkan ke server (Retrofit/Room), cukup ganti isi class ini;
- * layar tidak perlu diubah.
+ * Lapisan penyimpanan lokal (SharedPreferences) untuk seluruh aplikasi:
+ * sesi login, daftar anak, pemeriksaan, imunisasi, rencana gizi, serta modul
+ * layanan (Posyandu & MBG).
+ *
+ * Data per anak disimpan dengan kunci berakhiran id anak, mis. "measures_c1".
+ * Saat dikembangkan ke server (Retrofit/Room), cukup ganti isi class ini.
  */
 class ServiceStore(private val prefs: SharedPreferences) {
 
-    // ---------- Posyandu ----------
+    // ================= Sesi login =================
+
+    var session: Session
+        get() = Session(
+            prefs.getBoolean("logged", false),
+            UserRole.from(prefs.getString("role", null)),
+            prefs.getString("user_name", null) ?: "Ibu Anisa"
+        )
+        set(v) {
+            prefs.edit()
+                .putBoolean("logged", v.loggedIn)
+                .putString("role", v.role.id)
+                .putString("user_name", v.name)
+                .apply()
+        }
+
+    fun logout() {
+        prefs.edit().putBoolean("logged", false).apply()
+    }
+
+    // ================= Daftar anak =================
+
+    private val defaultChildren = listOf(
+        Child("c1", "Naya Putri", "12 Mei 2023", "Perempuan", "Ibu Anisa", "Posyandu Melati 3"),
+        Child("c2", "Rafa Alfarizi", "04 Feb 2024", "Laki-laki", "Ibu Dewi", "Posyandu Melati 3"),
+        Child("c3", "Bilqis Humaira", "21 Sep 2022", "Perempuan", "Ibu Sari", "Posyandu Melati 3"),
+        Child("c4", "Arkan Pratama", "08 Jan 2023", "Laki-laki", "Ibu Rina", "Posyandu Melati 3")
+    )
+
+    fun loadChildren(): List<Child> = prefs.loadList("children", defaultChildren) { o ->
+        Child(
+            o.optString("id"), o.optString("name"), o.optString("birthDate"), o.optString("gender"),
+            o.optString("parent"), o.optString("posyandu"), o.optString("note")
+        )
+    }
+
+    fun saveChildren(list: List<Child>) = prefs.saveList("children", list) {
+        JSONObject().put("id", it.id).put("name", it.name).put("birthDate", it.birthDate)
+            .put("gender", it.gender).put("parent", it.parent).put("posyandu", it.posyandu)
+            .put("note", it.note)
+    }
+
+    /** Tambah anak baru beserta pengukuran awal (bila diisi). Mengembalikan anak yang dibuat. */
+    fun addChild(
+        name: String, birthDate: String, gender: String, parent: String,
+        posyandu: String = posyanduInfo.name,
+        weight: String = "", height: String = "", head: String = "",
+        source: String = Measure.SRC_PARENT
+    ): Child {
+        val list = loadChildren()
+        val id = "c" + (System.currentTimeMillis() % 100000000L).toString()
+        val child = Child(id, name.trim(), normalizeIdDate(birthDate), gender, parent.trim(), posyandu)
+        saveChildren(list + child)
+        if (weight.isNotBlank() || height.isNotBlank() || head.isNotBlank()) {
+            saveMeasures(
+                id,
+                listOf(Measure(todayId(), weight.trim(), height.trim(), head.trim(), "Data awal saat pendaftaran.", source))
+            )
+        }
+        return child
+    }
+
+    fun childById(id: String?): Child? = id?.let { cid -> loadChildren().firstOrNull { it.id == cid } }
+
+    /** Anak milik satu orang tua (dicocokkan dari nama akun). */
+    fun childrenOf(parent: String): List<Child> =
+        loadChildren().filter { it.parent.equals(parent.trim(), ignoreCase = true) }
+
+    var activeChildId: String
+        get() = prefs.getString("active_child", null) ?: "c1"
+        set(v) { prefs.edit().putString("active_child", v).apply() }
+
+    // ================= Pemeriksaan per anak =================
+
+    private val defaultMeasures = mapOf(
+        "c1" to listOf(
+            Measure("18 Nov 2026", "11,2", "82,5", "47,1", "Anak aktif, nafsu makan baik.", Measure.SRC_POSYANDU),
+            Measure("16 Okt 2026", "10,9", "81,8", "46,8", "", Measure.SRC_POSYANDU),
+            Measure("18 Sep 2026", "10,7", "81,0", "46,5", "", Measure.SRC_PARENT)
+        ),
+        "c2" to listOf(
+            Measure("18 Nov 2026", "9,8", "76,4", "44,9", "Berat naik tipis, pantau asupan.", Measure.SRC_POSYANDU),
+            Measure("16 Okt 2026", "9,7", "75,8", "44,7", "", Measure.SRC_POSYANDU)
+        ),
+        "c3" to listOf(
+            Measure("18 Nov 2026", "13,4", "95,2", "48,6", "", Measure.SRC_POSYANDU),
+            Measure("16 Okt 2026", "13,1", "94,5", "48,4", "", Measure.SRC_POSYANDU)
+        ),
+        "c4" to listOf(
+            Measure("18 Nov 2026", "10,1", "84,0", "46,2", "Perlu pendampingan gizi.", Measure.SRC_POSYANDU)
+        )
+    )
+
+    fun loadMeasures(childId: String): List<Measure> =
+        prefs.loadList("measures_$childId", defaultMeasures[childId] ?: emptyList()) { o ->
+            Measure(
+                o.optString("date"), o.optString("weight"), o.optString("height"),
+                o.optString("head"), o.optString("note"),
+                o.optString("source").ifBlank { Measure.SRC_PARENT }
+            )
+        }
+
+    fun saveMeasures(childId: String, list: List<Measure>) = prefs.saveList("measures_$childId", list) {
+        JSONObject().put("date", it.date).put("weight", it.weight).put("height", it.height)
+            .put("head", it.head).put("note", it.note).put("source", it.source)
+    }
+
+    /** Tambah satu pemeriksaan di urutan paling depan (terbaru). */
+    fun addMeasure(childId: String, m: Measure): List<Measure> {
+        val list = listOf(m) + loadMeasures(childId)
+        saveMeasures(childId, list)
+        return list
+    }
+
+    // ================= Imunisasi per anak =================
+
+    private fun defaultVaccines(child: Child?): List<Vaccine> {
+        val b = child?.birthDate ?: "12 Mei 2023"
+        return listOf(
+            Vaccine("Hepatitis B", "Saat lahir", b, "Sudah"),
+            Vaccine("BCG & Polio 1", "Usia 1 bulan", "-", "Sudah"),
+            Vaccine("DPT-HB-Hib 1", "Usia 2 bulan", "-", "Sudah"),
+            Vaccine("Campak Rubela", "Usia 9 bulan", "-", "Sudah"),
+            Vaccine("PCV dosis 3", "Usia 12 bulan", "-", "Belum"),
+            Vaccine("DPT-HB-Hib lanjutan", "Usia 18 bulan", "-", "Terlewat")
+        )
+    }
+
+    fun loadVaccines(childId: String): List<Vaccine> =
+        prefs.loadList("vaccines_$childId", defaultVaccines(childById(childId))) { o ->
+            Vaccine(o.optString("name"), o.optString("dose"), o.optString("date"), o.optString("status"))
+        }
+
+    fun saveVaccines(childId: String, list: List<Vaccine>) = prefs.saveList("vaccines_$childId", list) {
+        JSONObject().put("name", it.name).put("dose", it.dose).put("date", it.date).put("status", it.status)
+    }
+
+    // ================= Rencana gizi (Badan Gizi Nasional) =================
+
+    fun loadPlan(childId: String): NutritionPlan? {
+        val raw = prefs.getString("plan_$childId", null) ?: return null
+        return try {
+            val o = JSONObject(raw)
+            NutritionPlan(
+                o.optString("date"), o.optString("officer"), o.optString("status"),
+                o.optInt("kcal"), o.optInt("protein"),
+                o.optString("mealPattern"), o.optString("lifePattern"),
+                o.optString("avoid"), o.optString("note")
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun savePlan(childId: String, p: NutritionPlan) {
+        val o = JSONObject()
+            .put("date", p.date).put("officer", p.officer).put("status", p.status)
+            .put("kcal", p.kcal).put("protein", p.protein)
+            .put("mealPattern", p.mealPattern).put("lifePattern", p.lifePattern)
+            .put("avoid", p.avoid).put("note", p.note)
+        prefs.edit().putString("plan_$childId", o.toString()).apply()
+    }
+
+    fun deletePlan(childId: String) {
+        prefs.edit().remove("plan_$childId").apply()
+    }
+
+    // ================= Posyandu =================
+
     val posyanduInfo = PosyanduInfo(
         "Posyandu Melati 3", "RW 05, Kelurahan Contoh", "Bu Sri (kader)", "0812-0000-0000"
     )
 
-    /** Jadwal contoh dibuat relatif terhadap hari ini supaya pengingatnya langsung bisa dicoba. */
-    fun loadEvents(): List<PosyanduEvent> {
-        val t = Day.today()
-        return prefs.loadList(
-            "pos_events",
-            listOf(
-                PosyanduEvent("Penimbangan & imunisasi bulanan", t.plusDays(2).str(), "08.00", "Balai RW 05", true),
-                PosyanduEvent("Kelas ibu hamil", t.plusDays(19).str(), "09.00", "Balai RW 05", false),
-                PosyanduEvent("Pemberian makanan tambahan (PMT)", t.plusDays(26).str(), "08.30", "Balai RW 05", false),
-                PosyanduEvent("Bulan vitamin A", t.plusDays(60).str(), "08.00", "Balai RW 05", false)
-            )
-        ) { o -> PosyanduEvent(o.optString("title"), o.optString("date"), o.optString("time"), o.optString("place"), o.optBoolean("remind")) }
-    }
+    fun loadEvents(): List<PosyanduEvent> = prefs.loadList(
+        "pos_events",
+        listOf(
+            PosyanduEvent("Penimbangan & imunisasi bulanan", "18 Des 2026", "08.00", "Balai RW 05", true),
+            PosyanduEvent("Kelas ibu hamil", "08 Jan 2027", "09.00", "Balai RW 05", false),
+            PosyanduEvent("Pemberian makanan tambahan (PMT)", "15 Jan 2027", "08.30", "Balai RW 05", false),
+            PosyanduEvent("Bulan vitamin A", "10 Feb 2027", "08.00", "Balai RW 05", false)
+        )
+    ) { o -> PosyanduEvent(o.optString("title"), o.optString("date"), o.optString("time"), o.optString("place"), o.optBoolean("remind")) }
 
     fun saveEvents(list: List<PosyanduEvent>) = prefs.saveList("pos_events", list) {
         JSONObject().put("title", it.title).put("date", it.date).put("time", it.time).put("place", it.place).put("remind", it.remind)
     }
 
-    /** Kunjungan disimpan per anak. Data contoh hanya untuk anak contoh (c1). */
-    fun loadVisits(childId: String): List<PosyanduVisit> = prefs.loadList(
-        "pos_visits_$childId",
-        if (childId == "c1") listOf(
-            PosyanduVisit("12 Nov 2026", "14,9", "98,6", false, true, "PMT biskuit diterima."),
-            PosyanduVisit("12 Agu 2026", "14,3", "96,5", true, false, "Vitamin A merah sesuai usia.")
-        ) else emptyList()
-    ) { o -> PosyanduVisit(o.optString("date"), o.optString("weight"), o.optString("height"), o.optBoolean("vitA"), o.optBoolean("pmt"), o.optString("note")) }
+    private val defaultVisits = mapOf(
+        "c1" to listOf(
+            PosyanduVisit("18 Nov 2026", "11,2", "82,5", "47,1", false, true, "PMT biskuit diterima."),
+            PosyanduVisit("18 Agu 2026", "10,6", "80,4", "46,6", true, false, "Vitamin A biru/merah sesuai usia.")
+        )
+    )
+
+    fun loadVisits(childId: String): List<PosyanduVisit> =
+        prefs.loadList("pos_visits_$childId", defaultVisits[childId] ?: emptyList()) { o ->
+            PosyanduVisit(
+                o.optString("date"), o.optString("weight"), o.optString("height"), o.optString("head"),
+                o.optBoolean("vitA"), o.optBoolean("pmt"), o.optString("note")
+            )
+        }
 
     fun saveVisits(childId: String, list: List<PosyanduVisit>) = prefs.saveList("pos_visits_$childId", list) {
         JSONObject().put("date", it.date).put("weight", it.weight).put("height", it.height)
-            .put("vitA", it.vitA).put("pmt", it.pmt).put("note", it.note)
+            .put("head", it.head).put("vitA", it.vitA).put("pmt", it.pmt).put("note", it.note)
     }
 
-    // ---------- MBG ----------
+    // ================= MBG =================
+
     val giziTargets = listOf(
         GiziTarget("Balita 1–3 th", 1350, 20),
         GiziTarget("Balita 4–6 th", 1400, 25),
@@ -81,15 +255,19 @@ class ServiceStore(private val prefs: SharedPreferences) {
         JSONObject().put("day", it.day).put("items", it.items).put("kcal", it.kcal).put("protein", it.protein)
     }
 
-    fun loadMbgLogs(): List<MbgLog> = prefs.loadList(
-        "mbg_logs",
-        listOf(
+    private val defaultLogs = mapOf(
+        "c1" to listOf(
             MbgLog("11 Des 2026", "Jumat", "Habis", 5, ""),
             MbgLog("10 Des 2026", "Kamis", "Sebagian", 3, "Sayur kurang disukai.")
         )
-    ) { o -> MbgLog(o.optString("date"), o.optString("menu"), o.optString("eaten"), o.optInt("rating"), o.optString("complaint")) }
+    )
 
-    fun saveMbgLogs(list: List<MbgLog>) = prefs.saveList("mbg_logs", list) {
+    fun loadMbgLogs(childId: String): List<MbgLog> =
+        prefs.loadList("mbg_logs_$childId", defaultLogs[childId] ?: emptyList()) { o ->
+            MbgLog(o.optString("date"), o.optString("menu"), o.optString("eaten"), o.optInt("rating"), o.optString("complaint"))
+        }
+
+    fun saveMbgLogs(childId: String, list: List<MbgLog>) = prefs.saveList("mbg_logs_$childId", list) {
         JSONObject().put("date", it.date).put("menu", it.menu).put("eaten", it.eaten)
             .put("rating", it.rating).put("complaint", it.complaint)
     }
