@@ -122,3 +122,13 @@ Data per anak disimpan dengan kunci berakhiran id anak:
 - Status gizi ditetapkan manual oleh petugas; aplikasi tidak melakukan diagnosis.
 - Pada implementasi nyata diperlukan server, autentikasi resmi, audit log, serta
   persetujuan orang tua sebelum petugas mencatat atau melihat data anak.
+
+---
+
+## 👥 Tim Pengembang & Kontributor
+- **Jati Pamungkas** ([@dikdappa](https://github.com/dikdappa) — `jatipamungkas279@gmail.com`)
+- **Fikri Saleh** ([@f1kr1s4l3h](https://github.com/f1kr1s4l3h))
+- **Raihan Farabi** ([@24523246-design](https://github.com/24523246-design))
+
+
+
