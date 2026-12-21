@@ -126,13 +126,11 @@ Data per anak disimpan dengan kunci berakhiran id anak:
 ---
 
 ## 👥 Tim Pengembang & Kontributor
+- **Jati Pamungkas** ([@jatipamungkas279-a11y](https://github.com/jatipamungkas279-a11y))
+- **Fikri Saleh** ([@f1kr1s4l3h](https://github.com/f1kr1s4l3h))
+- **Raihan Farabi** ([@24523246-design](https://github.com/24523246-design))
+- **dikdappa** ([@dikdappa](https://github.com/dikdappa))
 
-| Nama | GitHub | Email |
-|---|---|---|
-| **Jati Pamungkas** | [@jatipamungkas279-a11y](https://github.com/jatipamungkas279-a11y) | `jatipamungkas279@gmail.com` |
-| **Fikri Saleh** | [@f1kr1s4l3h](https://github.com/f1kr1s4l3h) | — |
-| **Raihan Farabi** | [@24523246-design](https://github.com/24523246-design) | — |
-| **dikdappa** | [@dikdappa](https://github.com/dikdappa) | — |
 
 
 
