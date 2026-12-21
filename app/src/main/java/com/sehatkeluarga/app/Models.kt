@@ -21,7 +21,7 @@ enum class UserRole(val id: String, val label: String, val short: String, val de
     BGN("bgn", "Badan Gizi Nasional", "BGN", "Kelola MBG & sesuaikan gizi tiap anak");
 
     companion object {
-        fun from(id: String?): UserRole = values().firstOrNull { it.id == id } ?: PARENT
+        fun from(id: String?): UserRole = entries.firstOrNull { it.id == id } ?: PARENT
     }
 }
 

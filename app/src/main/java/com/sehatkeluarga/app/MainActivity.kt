@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
 
 private val parentNav = listOf(
     NavItem("Beranda", Icons.Default.Home, "Beranda"),
-    NavItem("Pertumbuhan", Icons.Default.ShowChart, "Tumbuh"),
+    NavItem("Pertumbuhan", Icons.AutoMirrored.Filled.ShowChart, "Tumbuh"),
     NavItem("Imunisasi", Icons.Default.Vaccines, "Imunisasi"),
     NavItem("Layanan", Icons.Default.GridView, "Layanan"),
     NavItem("Profil", Icons.Default.Person, "Profil")
@@ -209,7 +210,7 @@ private fun NoChildScreen(parentName: String, onAddChild: () -> Unit, onLogout: 
         )
         GradientButton("Tambah Anak", Modifier.padding(horizontal = ScreenPad), Icons.Default.Add, onAddChild)
         Spacer(Modifier.height(12.dp))
-        SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), Icons.Default.Logout, Red, onLogout)
+        SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), Icons.AutoMirrored.Filled.Logout, Red, onLogout)
     }
 }
 
@@ -482,7 +483,7 @@ private fun StatusGiziCard(plan: NutritionPlan?, eval: GrowthEvaluation, modifie
                 }
                 Box(
                     Modifier
-                        .offset(x = maxWidth * eval.sliderPosition - 11.dp)
+                        .offset(x = this.maxWidth * eval.sliderPosition - 11.dp)
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(Color.White)
@@ -824,7 +825,7 @@ fun ProfileScreen(
                 HorizontalDivider(color = Line)
                 ProfileRow(Icons.Default.Vaccines, "Riwayat imunisasi", "$done dari $total tercatat selesai", Violet) { onPage("Imunisasi") }
                 HorizontalDivider(color = Line)
-                ProfileRow(Icons.Default.ShowChart, "Grafik pertumbuhan", "Pantau berat dan tinggi badan", Sky) { onPage("Pertumbuhan") }
+                ProfileRow(Icons.AutoMirrored.Filled.ShowChart, "Grafik pertumbuhan", "Pantau berat dan tinggi badan", Sky) { onPage("Pertumbuhan") }
                 HorizontalDivider(color = Line)
                 ProfileRow(
                     Icons.Default.Restaurant, "Rencana gizi",
@@ -834,7 +835,7 @@ fun ProfileScreen(
             }
         }
         item { SoftButton("Tambah Anak", Modifier.padding(horizontal = ScreenPad), icon = Icons.Default.Add, onClick = onAddChild) }
-        item { SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), icon = Icons.Default.Logout, color = Red, onClick = onLogout) }
+        item { SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), icon = Icons.AutoMirrored.Filled.Logout, color = Red, onClick = onLogout) }
     }
 }
 

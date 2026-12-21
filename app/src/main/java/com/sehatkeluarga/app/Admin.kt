@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -555,7 +556,7 @@ fun NutritionPlanCard(plan: NutritionPlan, modifier: Modifier = Modifier) {
         }
         if (plan.lifePattern.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            HighlightBox(Icons.Default.DirectionsRun, "Pola hidup", plan.lifePattern, Sky)
+            HighlightBox(Icons.AutoMirrored.Filled.DirectionsRun, "Pola hidup", plan.lifePattern, Sky)
         }
         if (plan.avoid.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
@@ -563,7 +564,7 @@ fun NutritionPlanCard(plan: NutritionPlan, modifier: Modifier = Modifier) {
         }
         if (plan.note.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            HighlightBox(Icons.Default.StickyNote2, "Catatan petugas", plan.note, Violet)
+            HighlightBox(Icons.AutoMirrored.Filled.StickyNote2, "Catatan petugas", plan.note, Violet)
         }
         Spacer(Modifier.height(10.dp))
         Text("Disusun oleh ${plan.officer}", fontSize = 11.sp, color = Muted)
@@ -858,6 +859,6 @@ fun AdminAccountScreen(role: UserRole, name: String, childCount: Int, examCount:
                 Modifier.padding(horizontal = ScreenPad)
             )
         }
-        item { SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), Icons.Default.Logout, Red, onLogout) }
+        item { SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), Icons.AutoMirrored.Filled.Logout, Red, onLogout) }
     }
 }

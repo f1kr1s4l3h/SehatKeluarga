@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -171,7 +172,7 @@ fun AuthScreen(onLogin: (UserRole, String) -> Unit) {
                         isOfficer -> "Masuk sebagai ${role.short}"
                         else -> "Masuk"
                     },
-                    icon = if (register) Icons.Default.PersonAdd else Icons.Default.Login
+                    icon = if (register) Icons.Default.PersonAdd else Icons.AutoMirrored.Filled.Login
                 ) {
                     val finalName = name.trim().ifBlank { defaultName }
                     when {
@@ -190,7 +191,7 @@ fun AuthScreen(onLogin: (UserRole, String) -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = ScreenPad).offset(y = (-14).dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                AuthFeature(Icons.Default.ShowChart, "Grafik tumbuh", Green, Modifier.weight(1f))
+                AuthFeature(Icons.AutoMirrored.Filled.ShowChart, "Grafik tumbuh", Green, Modifier.weight(1f))
                 AuthFeature(Icons.Default.Vaccines, "Jadwal imunisasi", Violet, Modifier.weight(1f))
                 AuthFeature(Icons.Default.Restaurant, "Gizi & MBG", Orange, Modifier.weight(1f))
             }
