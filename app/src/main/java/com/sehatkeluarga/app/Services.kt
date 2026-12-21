@@ -38,9 +38,8 @@ data class ServiceModule(
 
 val serviceModules = listOf(
     ServiceModule("Posyandu", "Posyandu", "Jadwal, kunjungan, vitamin A & PMT", Icons.Default.LocalHospital, true, Coral),
-    ServiceModule("MBG", "Makan Bergizi Gratis", "Menu, catatan makan, pemantauan gizi", Icons.Default.Restaurant, true, Orange),
-    ServiceModule("KIA", "Ibu Hamil (KIA)", "Pemeriksaan kehamilan & buku KIA digital", Icons.Default.PregnantWoman, false, Pink),
-    ServiceModule("Kader", "Dashboard Kader", "Rekap sasaran & laporan ke Puskesmas", Icons.Default.Assessment, false, Sky)
+    ServiceModule("MBG", "Makan Bergizi Gratis", "Rencana gizi, menu, catatan makan", Icons.Default.Restaurant, true, Orange),
+    ServiceModule("KIA", "Ibu Hamil (KIA)", "Pemeriksaan kehamilan & buku KIA digital", Icons.Default.PregnantWoman, false, Pink)
 )
 
 @Composable
@@ -87,6 +86,21 @@ fun ServiceHubScreen(onOpen: (String) -> Unit) {
                             Text(m.subtitle, fontSize = 12.sp, color = Muted)
                         }
                         Tag("Segera", Muted)
+                    }
+                }
+            }
+        }
+        item {
+            AppCard(Modifier.padding(horizontal = ScreenPad), radius = 20.dp, padding = PaddingValues(14.dp), elevation = 4.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Default.AdminPanelSettings, Sky)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Akun petugas", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
+                        Text(
+                            "Kader Posyandu dan Badan Gizi Nasional memiliki tampilan sendiri — pilih peran saat masuk.",
+                            fontSize = 11.sp, color = Muted, lineHeight = 16.sp
+                        )
                     }
                 }
             }

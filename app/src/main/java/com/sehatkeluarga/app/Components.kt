@@ -6,18 +6,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -320,11 +320,13 @@ fun Field(
     keyboardType: KeyboardType = KeyboardType.Text,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     singleLine: Boolean = true,
-    minLines: Int = 1
+    minLines: Int = 1,
+    readOnly: Boolean = false
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
+        readOnly = readOnly,
         label = { Text(label) },
         placeholder = { Text(placeholder, color = Muted.copy(alpha = .6f)) },
         leadingIcon = if (leading != null) { { Icon(leading, null, tint = Green) } } else null,
@@ -383,7 +385,13 @@ fun FormDialog(
                 if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = Green, fontWeight = FontWeight.SemiBold)
             }
         },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) },
+        text = {
+            Column(
+                Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+        },
         confirmButton = {
             Button(
                 onClick = onConfirm,
@@ -475,3 +483,202 @@ internal fun String.toNum(): Float? = replace(',', '.').trim().toFloatOrNull()
 
 /** Format angka dengan koma desimal Indonesia. */
 internal fun Float.fmt1(): String = String.format(java.util.Locale.US, "%.1f", this).replace('.', ',')
+
+// ==================================================================
+// Komponen tambahan (versi 3)
+// ==================================================================
+
+/**
+ * Kolom tanggal yang membuka kalender Material3 saat disentuh.
+ * Nilai disimpan dalam format aplikasi, mis. "12 Mei 2023".
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String = "Pilih tanggal",
+    modifier: Modifier = Modifier
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth()) {
+        Field(
+            label, value, {}, placeholder,
+            leading = Icons.Default.CalendarMonth,
+            readOnly = true,
+            trailing = { Icon(Icons.Default.EditCalendar, "Pilih tanggal", tint = Green) }
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { open = true }
+        )
+    }
+    if (open) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = idDateToMillis(value) ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { onChange(millisToIdDate(it)) }
+                    open = false
+                }) { Text("Pilih", color = Green, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal", color = Muted) } },
+            colors = DatePickerDefaults.colors(containerColor = Color.White)
+        ) {
+            DatePicker(
+                state = state,
+                colors = DatePickerDefaults.colors(
+                    containerColor = Color.White,
+                    selectedDayContainerColor = Green,
+                    todayDateBorderColor = Green
+                )
+            )
+        }
+    }
+}
+
+/** Avatar bulat berisi inisial nama anak; warna mengikuti jenis kelamin. */
+@Composable
+fun ChildAvatar(name: String, gender: String, size: Dp = 46.dp) {
+    val colors = if (gender.startsWith("L", ignoreCase = true))
+        listOf(Color(0xFFBBDDFF), Color(0xFF7FB6F2)) else listOf(Color(0xFFFFD6C9), Color(0xFFFFB199))
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(colors)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            name.trim().split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("").uppercase(),
+            color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value / 2.6f).sp
+        )
+    }
+}
+
+/** Tampilan saat daftar kosong. */
+@Composable
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    tint: Color = Green
+) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        IconBadge(icon, tint, size = 64.dp, iconSize = 32.dp, radius = 22.dp)
+        Spacer(Modifier.height(12.dp))
+        Text(title, fontWeight = FontWeight.Bold, color = Ink, fontSize = 15.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text(subtitle, fontSize = 12.sp, color = Muted, textAlign = TextAlign.Center, lineHeight = 18.sp)
+    }
+}
+
+/** Baris "label — nilai" untuk layar rincian. */
+@Composable
+fun KeyValue(label: String, value: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+        Text(label, fontSize = 12.sp, color = Muted, modifier = Modifier.width(118.dp))
+        Text(
+            value.ifBlank { "-" }, fontSize = 13.sp, color = Ink,
+            fontWeight = FontWeight.Medium, lineHeight = 19.sp, modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/** Kotak informasi berwarna dengan ikon, dipakai untuk sorotan di layar rincian. */
+@Composable
+fun HighlightBox(icon: ImageVector, title: String, body: String, tint: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tint.copy(alpha = .09f))
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = tint)
+            if (body.isNotBlank()) Text(body, fontSize = 12.sp, color = Ink, lineHeight = 18.sp)
+        }
+    }
+}
+
+/** Card peringatan ketika TB atau BB anak tidak ideal. */
+@Composable
+fun WarningBanner(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    color: Color = Coral
+) {
+    AppCard(
+        modifier = modifier,
+        color = color.copy(alpha = .08f),
+        radius = 20.dp,
+        padding = PaddingValues(16.dp),
+        elevation = 0.dp
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            IconBadge(Icons.Default.Warning, color, size = 38.dp, iconSize = 22.dp, radius = 12.dp, solid = true)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, color = Ink, fontSize = 14.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(message, fontSize = 12.sp, color = Ink.copy(alpha = .85f), lineHeight = 17.sp)
+            }
+        }
+    }
+}
+
+/** Satu tujuan pada navigasi bawah. */
+data class NavItem(val id: String, val icon: ImageVector, val label: String)
+
+/** Navigasi bawah dengan indikator pil beranimasi. */
+@Composable
+fun AppBottomBar(items: List<NavItem>, current: String, onSelect: (String) -> Unit) {
+    Surface(
+        color = Color.White,
+        shadowElevation = 18.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 10.dp)
+        ) {
+            items.forEach { item ->
+                val selected = current == item.id
+                val pill by animateColorAsState(if (selected) Pale else Color.Transparent, tween(250), label = "navPill")
+                val tint by animateColorAsState(if (selected) GreenDark else Color(0xFF9AA9A3), tween(250), label = "navTint")
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelect(item.id) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier.width(56.dp).height(32.dp).clip(RoundedCornerShape(50)).background(pill),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(22.dp)) }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        item.label, fontSize = 11.sp, color = tint,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}

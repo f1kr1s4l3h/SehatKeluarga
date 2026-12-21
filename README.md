@@ -1,6 +1,6 @@
 # SehatKeluarga — Android Studio
 
-Aplikasi pemantauan tumbuh kembang anak dan imunisasi berbasis Android.
+Aplikasi pemantauan tumbuh kembang anak, imunisasi, dan gizi berbasis Android.
 Dibuat dengan Kotlin + Jetpack Compose.
 
 ## Cara menjalankan
@@ -9,82 +9,119 @@ Dibuat dengan Kotlin + Jetpack Compose.
 3. Tunggu Gradle Sync selesai (internet diperlukan untuk mengunduh dependensi).
 4. Jalankan pada emulator Android atau HP dengan USB debugging aktif.
 
-## Akun demo
-- Email/HP: bebas diisi
-- Kata sandi: bebas diisi
+## Akun demo (versi 3)
+Pada halaman masuk, pilih dulu **peran** lalu isi kolom apa saja:
 
-Ini adalah prototipe fungsional dengan penyimpanan lokal di perangkat (SharedPreferences).
-Belum terhubung ke server, database cloud, akun sungguhan, atau data resmi WHO/Kemenkes.
-Data awal dan status imunisasi merupakan data contoh dan perlu diverifikasi tenaga kesehatan.
+| Peran | Nama bawaan | Kebutuhan tambahan |
+|---|---|---|
+| Orang Tua | Ibu Anisa | — |
+| Pihak Posyandu | Bu Sri (Kader Posyandu) | kode petugas (bebas diisi) |
+| Badan Gizi Nasional | Petugas Badan Gizi Nasional | kode petugas (bebas diisi) |
 
-## Fitur
-Login/register demo, dashboard, tambah pemeriksaan, riwayat pengukuran, jadwal imunisasi, profil anak, dan logout.
+Biarkan kolom nama kosong untuk memakai nama bawaan. Akun orang tua bawaan
+("Ibu Anisa") sudah memiliki satu anak contoh, sedangkan akun petugas melihat
+seluruh anak yang terdaftar.
 
-### Fitur inti (versi 3)
-- **Multi-anak dengan profil lengkap**: nama, tanggal lahir, jenis kelamin, berat/panjang lahir. Pemeriksaan,
-  imunisasi, dan kunjungan Posyandu tersimpan per anak; ganti anak lewat chip di Beranda atau halaman Profil.
-- **Status gizi standar WHO**: z-score BB/U, PB-TB/U, dan BB/PB-TB dari tabel LMS resmi WHO 2006 (0–60 bulan),
-  diklasifikasi mengikuti Permenkes No. 2 Tahun 2020. Grafik pertumbuhan menampilkan kurva median, ±2 SD, dan ±3 SD.
-- **Jadwal imunisasi otomatis** dari tanggal lahir; status Belum/Sudah/Terlewat dihitung otomatis.
-- **Pengingat sungguhan** (AlarmManager + notifikasi): imunisasi H-3/H-1/hari-H, kegiatan Posyandu, dan bulan vitamin A.
-  Pusat notifikasi (ikon lonceng) memuat peringatan, daftar pengingat terjadwal, dan tombol uji notifikasi.
+> Prototipe fungsional dengan penyimpanan lokal (SharedPreferences). Belum terhubung
+> ke server, database cloud, akun sungguhan, atau data resmi WHO/Kemenkes/BGN.
+> Seluruh data contoh perlu diverifikasi tenaga kesehatan dan ahli gizi.
 
-### Modul layanan (baru)
-Tab **Layanan** berisi hub modul. Modul yang sudah ada:
+---
 
-- **Posyandu**: info posyandu & kader, jadwal kegiatan dengan penanda pengingat, pencatatan
-  kunjungan (berat, tinggi, vitamin A, PMT) yang bisa disinkronkan ke grafik pertumbuhan,
-  dan alur layanan 5 meja.
-- **MBG (Makan Bergizi Gratis)**: menu mingguan (bisa ditambah), peringatan alergi, catatan makan
-  harian (habis/sebagian/tidak, rating, keluhan keamanan pangan), dan perbandingan gizi menu
-  terhadap kebutuhan per kelompok sasaran (balita, anak SD, ibu hamil, ibu menyusui).
-- Slot **Ibu Hamil (KIA)** dan **Dashboard Kader** disiapkan sebagai "Segera hadir".
+## Yang baru di versi 3
 
-## Tampilan (versi 2 — desain modern)
-- Tema baru `SehatTheme` (palet hijau zamrud, tipografi lebih tegas, sudut membulat besar).
-- Header bergradien di setiap layar, tampil penuh hingga status bar (edge-to-edge).
-- Kartu putih berbayang lembut, ikon dalam lencana berwarna, tag status berbentuk pil.
-- Grafik pertumbuhan halus dengan area gradien yang kini memakai data pengukuran asli
-  (berat/tinggi, filter 3 bulan / 6 bulan / 1 tahun).
-- Cincin progres kelengkapan imunisasi, linimasa 5 meja Posyandu, kartu target gizi MBG.
-- Navigasi bawah baru dengan indikator pil beranimasi, transisi antar halaman (fade).
-- Dialog formulir seragam (`FormDialog`), kolom isian dengan ikon, tampilkan/sembunyikan sandi.
+### 1. Login tiga peran
+Satu aplikasi, tiga tampilan berbeda. Peran dipilih di halaman masuk dan tersimpan
+di sesi. Peran petugas meminta "kode petugas" sebagai simulasi akun dinas, dan
+pendaftaran akun baru hanya tersedia untuk orang tua.
+
+### 2. Tambah Anak yang lengkap
+Formulir tambah anak kini mengisi **nama, tanggal lahir (kalender), jenis kelamin,
+berat badan, tinggi badan, dan lingkar kepala**. Pengukuran awal otomatis tersimpan
+sebagai catatan pemeriksaan pertama, dan usia anak dihitung otomatis dari tanggal
+lahir (tidak lagi teks statis). Satu akun orang tua bisa memiliki banyak anak dan
+berpindah anak lewat pemilih di Beranda/Profil.
+
+### 3. Posyandu sebagai admin
+Dashboard sendiri dengan navigasi Beranda / Sasaran / Kegiatan / Profil:
+- rekap sasaran, jumlah pemeriksaan bulan ini, dan daftar anak yang perlu perhatian;
+- daftar anak dengan pencarian dan filter, serta pendaftaran sasaran baru;
+- rincian anak: profil, catat hasil pemeriksaan (berat, tinggi, lingkar kepala,
+  vitamin A, PMT, catatan), ubah status imunisasi, dan grafik pertumbuhan;
+- pengelolaan jadwal kegiatan yang langsung tampil di halaman Posyandu orang tua.
+
+Setiap catatan menyimpan sumbernya (Orang tua / Posyandu / Badan Gizi Nasional),
+sehingga orang tua tahu data mana yang berasal dari petugas.
+
+### 4. Badan Gizi Nasional sebagai admin
+Memiliki seluruh kemampuan Posyandu (mendata anak & mencatat pemeriksaan), **plus
+kewenangan khusus menyesuaikan gizi tiap anak**:
+- tab **Gizi** pada rincian anak menampilkan estimasi kebutuhan energi & protein
+  harian dari berat badan dan usia terakhir (alat bantu isian, bukan ketetapan medis);
+- formulir **Rencana Gizi**: status gizi, target energi/protein per hari,
+  **pola makan yang disiapkan orang tua**, **pola hidup**, pantangan, dan catatan;
+- pengelolaan menu MBG mingguan dan sebaran status gizi seluruh penerima.
+
+Rencana gizi langsung muncul di akun orang tua: pada kartu status gizi Beranda,
+baris "Rencana gizi" di Profil, dan tab **Rencana** di layar MBG — lengkap dengan
+perhitungan porsi yang perlu disiapkan di rumah (MBG menanggung ±30% kebutuhan harian).
+
+---
+
+## Fitur per peran
+
+**Orang tua** — beranda ringkasan, grafik pertumbuhan (berat/tinggi, filter 3/6/12
+bulan), jadwal imunisasi dengan filter status, profil anak + ganti anak, tambah anak,
+tambah pemeriksaan, layanan Posyandu (jadwal, catat kunjungan, alur 5 meja) dan MBG
+(rencana gizi, menu + peringatan alergi, catatan makan harian, pemenuhan gizi).
+
+**Posyandu** — rekap sasaran, pencarian & filter anak, pendaftaran anak, pencatatan
+pemeriksaan, pembaruan imunisasi, jadwal kegiatan.
+
+**Badan Gizi Nasional** — semua di atas untuk penerima MBG, penyusunan rencana gizi
+per anak, pengelolaan menu MBG, sebaran status gizi.
+
+## Tampilan
+- Tema `SehatTheme` (palet hijau zamrud, sudut membulat besar, tipografi tegas).
+- Header bergradien edge-to-edge, kartu putih berbayang lembut, tag status pil.
+- Grafik pertumbuhan halus dengan area gradien dari data pengukuran asli.
+- Cincin progres imunisasi, linimasa 5 meja, kartu rencana gizi.
+- Navigasi bawah beranimasi (berbeda isi untuk tiap peran), transisi antar halaman.
+- Dialog formulir seragam (`FormDialog`) yang kini dapat digulir, kolom tanggal
+  dengan kalender Material 3 (`DateField`), dan pesan validasi di dalam dialog.
 
 ## Struktur kode
 | File | Isi |
 |---|---|
-| `MainActivity.kt` | Aktivitas, status aplikasi, navigasi, layar login |
-| `Screens.kt` | Beranda, pertumbuhan, imunisasi, profil, dialog pemeriksaan/anak |
-| `Who.kt` | Perhitungan z-score WHO (LMS), klasifikasi status gizi, kurva |
-| `Immunization.kt` | Jadwal imunisasi dasar dan status otomatis |
-| `Reminders.kt` | Perencana pengingat, AlarmManager, notifikasi, receiver boot |
-| `Notifications.kt` / `Alerts.kt` | Pusat notifikasi dan peringatan dini |
-| `Repo.kt` / `Dates.kt` | Penyimpanan anak/pemeriksaan/imunisasi dan utilitas tanggal |
-| `GrowthUi.kt` | Grafik kurva WHO, pemilih tanggal, baris indikator |
-| `Services.kt` | Registri modul (`serviceModules`), hub layanan, komponen bersama |
-| `Posyandu.kt` / `Mbg.kt` | Layar tiap modul |
-| `Models.kt` | Data class modul |
+| `MainActivity.kt` | Pemilihan tampilan per peran + seluruh layar orang tua |
+| `Auth.kt` | Layar masuk/daftar dengan pemilihan peran |
+| `Admin.kt` | Bagian bersama petugas: daftar anak, rincian anak, dialog anak/pemeriksaan/rencana gizi, profil petugas |
+| `AdminPosyandu.kt` | Dashboard & kegiatan Posyandu |
+| `AdminBgn.kt` | Dashboard Badan Gizi Nasional & pengelolaan menu MBG |
+| `Services.kt` | Registri modul (`serviceModules`), hub layanan, header modul |
+| `Posyandu.kt` / `Mbg.kt` | Layar modul untuk orang tua |
+| `Models.kt` | `UserRole`, `Session`, `Child`, `Measure`, `Vaccine`, `NutritionPlan`, dll. + utilitas tanggal & usia |
 | `Storage.kt` | `ServiceStore` (SharedPreferences). Ganti dengan Room/Retrofit saat ada server |
 | `Theme.kt` | Warna, gradien, tipografi, `SehatTheme` |
-| `Components.kt` | Komponen UI bersama: `GradientHeader`, `AppCard`, `IconBadge`, `SegmentedTabs`, `PillChip`, `GradientButton`, `GrowthChart`, `ProgressRing`, `FormDialog`, `Field`, dll. |
+| `Components.kt` | Komponen bersama: `GradientHeader`, `AppCard`, `IconBadge`, `SegmentedTabs`, `PillChip`, `GradientButton`, `GrowthChart`, `ProgressRing`, `FormDialog`, `Field`, `DateField`, `ChildAvatar`, `EmptyState`, `KeyValue`, `HighlightBox`, `AppBottomBar` |
 
-## Menambah modul baru
+### Penyimpanan
+Data per anak disimpan dengan kunci berakhiran id anak:
+`children`, `measures_<id>`, `vaccines_<id>`, `plan_<id>`, `pos_visits_<id>`,
+`mbg_logs_<id>`; sedangkan `pos_events`, `mbg_menus`, dan `mbg_allergy` bersifat global.
+
+## Menambah modul layanan baru
 1. Tambah satu baris `ServiceModule(...)` di `serviceModules` (`Services.kt`).
-2. Buat layar Compose dan data class/penyimpanannya.
+2. Buat layar Compose dan penyimpanannya di `ServiceStore`.
 3. Daftarkan id modul di `when (servicePage)` pada `MainActivity.kt`.
 
-## Data standar WHO
-`app/src/main/assets/who/*.csv` berisi tabel LMS resmi WHO Child Growth Standards (weight-for-age,
-length/height-for-age, weight-for-length, weight-for-height; laki-laki `_b`, perempuan `_g`).
-Sumber: https://www.who.int/tools/child-growth-standards/standards
-
-## Menjalankan tes
-`./gradlew :app:testDebugUnitTest` (z-score dicocokkan dengan nilai SD pada tabel WHO).
-
-## Catatan data
-Angka kebutuhan gizi dan porsi MBG (`ServiceStore.giziTargets`, `MBG_SHARE`), jadwal Posyandu,
-dan menu adalah CONTOH. Verifikasi dengan AKG Kemenkes, pedoman Badan Gizi Nasional, dan
-tenaga kesehatan sebelum dipakai sungguhan.
+## Catatan data & etika
+- Angka kebutuhan gizi, estimasi energi/protein per kilogram berat badan, porsi MBG
+  (`MBG_SHARE`), jadwal Posyandu, dan menu adalah **CONTOH**. Verifikasi dengan AKG
+  Kemenkes, pedoman Badan Gizi Nasional, dan tenaga kesehatan sebelum dipakai nyata.
+- Status gizi ditetapkan manual oleh petugas; aplikasi tidak melakukan diagnosis.
+- Pada implementasi nyata diperlukan server, autentikasi resmi, audit log, serta
+  persetujuan orang tua sebelum petugas mencatat atau melihat data anak.
 
 ---
 
@@ -93,4 +130,7 @@ tenaga kesehatan sebelum dipakai sungguhan.
 - **Fikri Saleh** ([@f1kr1s4l3h](https://github.com/f1kr1s4l3h))
 - **Raihan Farabi** ([@24523246-design](https://github.com/24523246-design))
 - **dikdappa** ([@dikdappa](https://github.com/dikdappa))
+
+
+
 
