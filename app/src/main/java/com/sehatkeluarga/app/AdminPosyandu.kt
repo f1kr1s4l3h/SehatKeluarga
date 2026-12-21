@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,7 +29,7 @@ import java.util.Calendar
 private val posyanduNav = listOf(
     NavItem("Beranda", Icons.Default.Home, "Beranda"),
     NavItem("Sasaran", Icons.Default.Groups, "Sasaran"),
-    NavItem("Kegiatan", Icons.Default.EventNote, "Kegiatan"),
+    NavItem("Kegiatan", Icons.AutoMirrored.Filled.EventNote, "Kegiatan"),
     NavItem("Profil", Icons.Default.Person, "Profil")
 )
 
