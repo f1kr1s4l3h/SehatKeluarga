@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -269,6 +271,7 @@ fun StatusCard(status: GrowthStatus?, child: Child, modifier: Modifier = Modifie
         val z = status.primary.z
         if (z != null && status.primary.level != Level.NA) {
             Spacer(Modifier.height(16.dp))
+            @Suppress("UnusedBoxWithConstraintsScope")
             BoxWithConstraints(Modifier.fillMaxWidth().height(22.dp)) {
                 Row(Modifier.fillMaxWidth().height(10.dp).align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50)).background(Orange.copy(alpha = .75f)))
@@ -314,7 +317,7 @@ private fun DateRange(measures: List<Measure>) {
 
 @Composable
 fun GrowthScreen(child: Child, measures: List<Measure>, status: GrowthStatus?, onAdd: () -> Unit = {}, onDelete: (Measure) -> Unit = {}) {
-    var type by remember { mutableStateOf(0) } // 0 = berat, 1 = tinggi
+    var type by remember { mutableIntStateOf(0) } // 0 = berat, 1 = tinggi
     var period by remember { mutableStateOf("1 tahun") }
     var toDelete by remember { mutableStateOf<Measure?>(null) }
     val isWeight = type == 0
@@ -644,13 +647,13 @@ fun ProfileScreen(
                 HorizontalDivider(color = Line)
                 ProfileRow(Icons.Default.Vaccines, "Riwayat imunisasi", "$done dari $total tercatat selesai", Violet) { onPage("Imunisasi") }
                 HorizontalDivider(color = Line)
-                ProfileRow(Icons.Default.ShowChart, "Grafik pertumbuhan", "Bandingkan dengan kurva WHO", Sky) { onPage("Pertumbuhan") }
+                ProfileRow(Icons.AutoMirrored.Filled.ShowChart, "Grafik pertumbuhan", "Bandingkan dengan kurva WHO", Sky) { onPage("Pertumbuhan") }
                 HorizontalDivider(color = Line)
                 ProfileRow(Icons.Default.Notifications, "Notifikasi & pengingat", "Atur pengingat imunisasi dan Posyandu", Orange) { onPage("Notifikasi") }
             }
         }
         item { SoftButton("Tambah Anak", Modifier.padding(horizontal = ScreenPad), icon = Icons.Default.Add, onClick = onAddChild) }
-        item { SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), icon = Icons.Default.Logout, color = Red, onClick = onLogout) }
+        item { SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), icon = Icons.AutoMirrored.Filled.Logout, color = Red, onClick = onLogout) }
     }
 }
 
@@ -742,7 +745,7 @@ fun ChildFormDialog(
     var confirmDelete by remember { mutableStateOf(false) }
     val d = Day.parse(dob)
     val dobOk = d != null && d <= Day.today()
-    val ageMonths = if (d != null) d.ageMonthsAt(Day.today()) else 0
+    val ageMonths = d?.ageMonthsAt(Day.today()) ?: 0
     FormDialog(
         title = if (initial == null) "Tambah Anak" else "Ubah Profil Anak",
         subtitle = initial?.name,
