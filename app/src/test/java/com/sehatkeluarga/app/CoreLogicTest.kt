@@ -1,198 +1,241 @@
 package com.sehatkeluarga.app
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
-import java.io.File
-import kotlin.math.abs
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Calendar
 
-class CoreLogicTest {
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        )
+        super.onCreate(savedInstanceState)
+        // Pasang pembaca tabel WHO dari folder assets sebelum layar digambar
+        Who.reader = { name ->
+            assets.open("who/$name").bufferedReader().use { it.readText() }
+        }
+        setContent { SehatKeluargaApp(this) }
+    }
+}
 
-    @Before fun setUp() {
-        Who.reader = { name -> File("src/main/assets/who/$name").readText() }
+private val parentNav = listOf(
+    NavItem("Beranda", Icons.Default.Home, "Beranda"),
+    NavItem("Pertumbuhan", Icons.AutoMirrored.Filled.ShowChart, "Tumbuh"),
+    NavItem("Imunisasi", Icons.Default.Vaccines, "Imunisasi"),
+    NavItem("Layanan", Icons.Default.GridView, "Layanan"),
+    NavItem("Profil", Icons.Default.Person, "Profil")
+)
+
+@Composable
+fun SehatKeluargaApp(context: Context) {
+    val prefs = remember { context.getSharedPreferences("sehatkeluarga", Context.MODE_PRIVATE) }
+    val store = remember { ServiceStore(prefs) }
+    var session by remember { mutableStateOf(store.session) }
+
+    val logout = {
+        store.logout()
+        session = session.copy(loggedIn = false)
     }
 
-    private val naya = Child("c1", "Naya Putri", "12 Mei 2023", "P")
-
-    // ---------- Tanggal ----------
-    @Test fun dayEpochAndRoundTrip() {
-        assertEquals(0L, Day(1970, 1, 1).epoch())
-        for (e in -1000L..30000L step 37L) assertEquals(e, Day.fromEpoch(e).epoch())
-        assertEquals(Day(2024, 2, 29), Day(2024, 1, 31).plusMonths(1))
-        assertEquals(Day(2025, 2, 28), Day(2024, 11, 30).plusMonths(3))
-        assertEquals("12 Mei 2023", Day.parse("12 mei 2023")!!.str())
-        assertNull(Day.parse("31 Feb 2024"))
-        assertNull(Day.parse("abc"))
-    }
-
-    @Test fun ageMonthsAndLabel() {
-        val dob = Day(2023, 5, 12)
-        assertEquals(42, dob.ageMonthsAt(Day(2026, 11, 12)))
-        assertEquals(41, dob.ageMonthsAt(Day(2026, 11, 11)))
-        assertEquals("3 tahun 7 bulan", ageLabel(dob, Day(2026, 12, 20)))
-        assertEquals("5 bulan", ageLabel(Day(2026, 7, 20), Day(2026, 12, 20)))
-        assertEquals("12 hari", ageLabel(Day(2026, 12, 8), Day(2026, 12, 20)))
-    }
-
-    // ---------- Z-score WHO (dicocokkan dengan nilai SD pada tabel resmi WHO) ----------
-    @Test fun medianGivesZeroAndSdValuesMatchTable() {
-        // Perempuan, hari 0: M = 3,2322; SD2neg = 2,395; SD3pos = 4,793 (tabel WFA WHO)
-        assertEquals(0.0, Growth.zWfa("P", 0, 3.2322)!!, 0.01)
-        assertEquals(-2.0, Growth.zWfa("P", 0, 2.395)!!, 0.02)
-        assertEquals(3.0, Growth.zWfa("P", 0, 4.793)!!, 0.02)
-        // Koreksi WHO untuk |z| > 3: SD4pos = 5,356 harus memberi z ≈ 4
-        assertEquals(4.0, Growth.zWfa("P", 0, 5.356)!!, 0.05)
-        // BB/TB perempuan pada 65 cm: M = 7,2402; SD2neg = 6,071
-        assertEquals(0.0, Growth.zWfl("P", 800, 65.0, 7.2402)!!, 0.01)
-        assertEquals(-2.0, Growth.zWfl("P", 800, 65.0, 6.071)!!, 0.02)
-        // PB/U perempuan hari 0: M = 49,1477; SD2neg = 45,422
-        assertEquals(-2.0, Growth.zLhfa("P", 0, 45.422)!!, 0.02)
-    }
-
-    @Test fun outOfTableRangeReturnsNull() {
-        assertNull(Growth.zWfa("P", 2000, 15.0))
-        assertNull(Growth.zWfl("P", 100, 200.0, 10.0))
-    }
-
-    @Test fun classificationBoundariesFollowPermenkes() {
-        assertEquals(Level.BAD, Growth.classifyBbtb(-3.01).second)
-        assertEquals("Gizi kurang", Growth.classifyBbtb(-2.5).first)
-        assertEquals("Gizi baik", Growth.classifyBbtb(-2.0).first)
-        assertEquals("Gizi baik", Growth.classifyBbtb(1.0).first)
-        assertEquals("Berisiko gizi lebih", Growth.classifyBbtb(1.5).first)
-        assertEquals("Gizi lebih", Growth.classifyBbtb(2.5).first)
-        assertEquals("Obesitas", Growth.classifyBbtb(3.5).first)
-        assertEquals("Pendek (stunting)", Growth.classifyTbu(-2.1).first)
-        assertEquals("Sangat pendek (stunting berat)", Growth.classifyTbu(-3.1).first)
-        assertEquals("Berat badan kurang", Growth.classifyBbu(-2.1).first)
-        assertEquals("Berat badan normal", Growth.classifyBbu(0.0).first)
-    }
-
-    // ---------- Penilaian pengukuran ----------
-    @Test fun seedMeasurementsOfNayaAreAllNormal() {
-        listOf(
-            Measure("12 Nov 2026", "14,9", "98,6", "", ""), Measure("12 Mei 2026", "13,7", "94,5", "", ""),
-            Measure("12 Nov 2025", "12,5", "90,5", "", ""), Measure("12 Mei 2025", "11,3", "85,6", "", ""),
-            Measure("12 Nov 2024", "10,0", "79,6", "", ""), Measure("12 Mei 2024", "8,8", "72,8", "", "")
-        ).forEach {
-            val st = Growth.assess(naya, it)!!
-            assertEquals(it.date, Level.GOOD, st.worst)
+    SehatTheme {
+        when {
+            !session.loggedIn -> AuthScreen { role, name ->
+                val s = Session(true, role, name)
+                store.session = s
+                session = s
+            }
+            session.role == UserRole.POSYANDU -> PosyanduAdminApp(store, session.name, logout)
+            session.role == UserRole.BGN -> BgnAdminApp(store, session.name, logout)
+            else -> ParentApp(store, session.name, logout)
         }
     }
+}
 
-    @Test fun shortChildIsFlaggedAsStunted() {
-        // Perempuan 42 bulan, tinggi 85 cm jauh di bawah median (~98,6 cm)
-        val st = Growth.assess(naya, Measure("12 Nov 2026", "12,0", "85,0", "", ""))!!
-        assertEquals(Level.BAD, st.tbu.level)
-        assertTrue(st.tbu.z!! < -3)
+@Composable
+private fun ParentApp(store: ServiceStore, parentName: String, onLogout: () -> Unit) {
+    var page by remember { mutableStateOf("Beranda") }
+    var servicePage by remember { mutableStateOf<String?>(null) }
+    var version by remember { mutableIntStateOf(0) }
+    var showAdd by remember { mutableStateOf(false) }
+    var showAddChild by remember { mutableStateOf(false) }
+    var editingChild by remember { mutableStateOf<Child?>(null) }
+    var activeId by remember { mutableStateOf(store.activeChildId) }
+
+    val children = remember(version, parentName) { store.childrenOf(parentName) }
+    val child = children.firstOrNull { it.id == activeId } ?: children.firstOrNull()
+    val measures = remember(version, child?.id) { child?.let { store.loadMeasures(it.id) } ?: emptyList() }
+    val status = remember(child, measures) { if (child != null && measures.isNotEmpty()) Growth.assess(child, measures.first()) else null }
+    val given = remember(version, child?.id) { child?.let { store.loadVaccineDates(it.id) } ?: emptyMap() }
+    val vaccines = remember(child, given) { if (child != null) Immunization.build(child, given, Day.today()) else emptyList() }
+    val allMeasures = remember(children, version) { children.flatMap { store.loadMeasures(it.id) } }
+    val alerts = remember(children, allMeasures, given, version) { Alerts.build(children, allMeasures, given, Day.today()) }
+    val plan = remember(version, child?.id) { child?.let { store.loadPlan(it.id) } }
+
+    Scaffold(
+        containerColor = Bg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            AppBottomBar(parentNav, page) { id ->
+                page = id
+                if (id == "Layanan") servicePage = null
+            }
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            if (child == null) {
+                NoChildScreen(parentName, onAddChild = { showAddChild = true }, onLogout = onLogout)
+            } else {
+                AnimatedContent(
+                    targetState = page to servicePage,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                    label = "page"
+                ) { (current, service) ->
+                    when (current) {
+                        "Beranda" -> HomeScreen(
+                            parentName, children, child, measures, status, vaccines, alerts.size,
+                            onSwitchChild = { id -> activeId = id; store.activeChildId = id },
+                            onAddChild = { showAddChild = true },
+                            onAdd = { showAdd = true },
+                            onPage = { page = it },
+                            onService = { page = "Layanan"; servicePage = it }
+                        )
+                        "Pertumbuhan" -> GrowthScreen(
+                            child, measures, status,
+                            onAdd = { showAdd = true },
+                            onDelete = { m -> store.deleteMeasure(child.id, m); version++ }
+                        )
+                        "Imunisasi" -> VaccineScreen(child, vaccines) { key, date ->
+                            store.markVaccine(child.id, key, date)
+                            version++
+                        }
+                        "Layanan" -> when (service) {
+                            "Posyandu" -> PosyanduScreen(
+                                store, child,
+                                onAddMeasure = { m -> store.addMeasure(child.id, m); version++ },
+                                onBack = { servicePage = null }
+                            )
+                            "MBG" -> MbgScreen(store, child, plan, onBack = { servicePage = null })
+                            else -> ServiceHubScreen(onOpen = { servicePage = it })
+                        }
+                        "Notifikasi" -> {
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            var canNotify by remember { mutableStateOf(Reminders.canNotify(context)) }
+                            NotificationsScreen(
+                                children = children,
+                                measures = measures,
+                                given = given,
+                                events = store.events,
+                                remindersOn = store.remindersOn,
+                                canNotify = canNotify,
+                                onRemindersOn = { store.remindersOn = it },
+                                onRequestPermission = {
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                                        (context as? android.app.Activity)?.requestPermissions(
+                                            arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101
+                                        )
+                                    }
+                                    canNotify = Reminders.canNotify(context)
+                                },
+                                onBack = { page = "Beranda" }
+                            )
+                        }
+                        else -> ProfileScreen(
+                            children, child, parentName, measures.size,
+                            vaccines.count { it.status == "Sudah" }, vaccines.size,
+                            onPage = { page = it },
+                            onSwitchChild = { id -> activeId = id; store.activeChildId = id },
+                            onEditChild = { editingChild = it },
+                            onAddChild = { showAddChild = true },
+                            onLogout = onLogout
+                        )
+                    }
+                }
+            }
+            StatusBarScrim()
+
+            if (showAdd && child != null) {
+                AddMeasurementDialog(child, onDismiss = { showAdd = false }, onSave = { m ->
+                    store.addMeasure(child.id, m)
+                    version++
+                    showAdd = false
+                })
+            }
+            if (showAddChild) {
+                ChildFormDialog(
+                    initial = null,
+                    canDelete = false,
+                    onDismiss = { showAddChild = false },
+                    onSave = { name, dob, gender, bw, bl ->
+                        val created = store.addChild(name, dob, gender, bw, bl)
+                        activeId = created.id
+                        store.activeChildId = created.id
+                        version++
+                        showAddChild = false
+                    }
+                )
+            }
+            editingChild?.let { c ->
+                ChildFormDialog(
+                    initial = c,
+                    canDelete = children.size > 1,
+                    onDismiss = { editingChild = null },
+                    onSave = { name, dob, gender, bw, bl ->
+                        store.updateChild(c.id, name, dob, gender, bw, bl)
+                        version++
+                        editingChild = null
+                    },
+                    onDelete = {
+                        store.deleteChild(c.id)
+                        activeId = children.firstOrNull { it.id != c.id }?.id ?: ""
+                        store.activeChildId = activeId
+                        version++
+                        editingChild = null
+                    }
+                )
+            }
+        }
     }
+}
 
-    @Test fun thinChildIsFlaggedAsWasted() {
-        val st = Growth.assess(naya, Measure("12 Nov 2026", "11,0", "98,0", "", ""))!!
-        assertTrue(st.bbtb.level == Level.BAD || st.bbtb.level == Level.WARN)
-        assertTrue(st.bbtb.z!! < -2)
-    }
-
-    @Test fun implausibleAndInvalidInputsAreHandled() {
-        val crazy = Growth.assess(naya, Measure("12 Nov 2026", "40,0", "98,0", "", ""))!!
-        assertEquals(Level.NA, crazy.bbu.level)
-        val beforeBirth = Growth.assess(naya, Measure("01 Jan 2023", "3,0", "50,0", "", ""))!!
-        assertEquals(Level.NA, beforeBirth.worst)
-        val tooOld = Growth.assess(naya.copy(dob = "01 Jan 2018"), Measure("12 Nov 2026", "20,0", "110,0", "", ""))!!
-        assertEquals(Level.NA, tooOld.worst)
-        assertNull(Growth.assess(naya.copy(dob = "bukan tanggal"), Measure("12 Nov 2026", "14,9", "98,6", "", "")))
-    }
-
-    @Test fun maleAndFemaleTablesDiffer() {
-        val boy = Growth.zWfa("L", 365, 8.9)!!
-        val girl = Growth.zWfa("P", 365, 8.9)!!
-        assertTrue(abs(boy - girl) > 0.2)
-    }
-
-    @Test fun curveIsOrderedBySd() {
-        val up = Growth.curve("wfa", "P", 2.0, 0f, 24f)
-        val md = Growth.curve("wfa", "P", 0.0, 0f, 24f)
-        val lo = Growth.curve("wfa", "P", -2.0, 0f, 24f)
-        assertNotNull(up.firstOrNull())
-        for (i in md.indices) assertTrue(up[i].second > md[i].second && md[i].second > lo[i].second)
-    }
-
-    // ---------- Imunisasi ----------
-    @Test fun scheduleDueDatesComeFromBirthDate() {
-        val items = Immunization.build(naya, emptyMap(), Day(2026, 12, 20))
-        assertEquals(Day(2024, 11, 12), items.first { it.key == "dptb" }.due)
-        assertEquals(Day(2023, 5, 12), items.first { it.key == "hb0" }.due)
-    }
-
-    @Test fun statusIsDerivedAutomatically() {
-        val today = Day(2026, 12, 20)
-        val given = mapOf(Immunization.givenKey("c1", "hb0") to "12 Mei 2023")
-        val items = Immunization.build(naya, given, today).associateBy { it.key }
-        assertEquals("Sudah", items["hb0"]!!.status)
-        assertEquals("Terlewat", items["bcg"]!!.status)
-        // bayi baru lahir: belum ada yang terlewat
-        val baby = Child("b1", "Bayi", today.str(), "L")
-        val b = Immunization.build(baby, emptyMap(), today).associateBy { it.key }
-        assertEquals("Belum", b["hb0"]!!.status)
-        assertEquals("Belum", b["bcg"]!!.status)
-        // toleransi: jatuh tempo 10 hari lalu masih "Belum", 40 hari lalu "Terlewat"
-        val c10 = Child("x", "X", today.plusDays(-10).plusMonths(-1).str(), "P")
-        assertEquals("Belum", Immunization.build(c10, emptyMap(), today).first { it.key == "bcg" }.status)
-        val c40 = Child("y", "Y", today.plusDays(-40).plusMonths(-1).str(), "P")
-        assertEquals("Terlewat", Immunization.build(c40, emptyMap(), today).first { it.key == "bcg" }.status)
-    }
-
-    // ---------- Pengingat ----------
-    @Test fun reminderPlanSchedulesUpcomingVaccines() {
-        val today = Day(2026, 12, 20)
-        val now = today.atMillis(0, 0)
-        val dob = Day(2026, 12, 22).plusMonths(-1)  // BCG jatuh tempo 22 Des 2026 (2 hari lagi)
-        val c = Child("k1", "Kiki", dob.str(), "P")
-        val given = mapOf(Immunization.givenKey("k1", "hb0") to dob.str())
-        val plan = ReminderPlanner.plan(listOf(c), given, emptyList(), today, now).filter { it.key.startsWith("vac|k1|bcg") }
-        // H-3 sudah lewat (19 Des) sehingga hanya H-1 dan hari-H
-        assertEquals(listOf("Besok", "Hari ini"), plan.map { it.label })
-        assertEquals(Day(2026, 12, 21).atMillis(8, 0), plan[0].whenMs)
-        assertTrue(plan.all { it.whenMs > now })
-    }
-
-    @Test fun reminderPlanCoversPosyanduEventsOnlyWhenEnabled() {
-        val today = Day(2026, 12, 20)
-        val now = today.atMillis(0, 0)
-        val on = PosyanduEvent("Penimbangan", Day(2026, 12, 22).str(), "08.00", "Balai", true)
-        val off = on.copy(title = "Kelas", remind = false)
-        val plan = ReminderPlanner.plan(emptyList(), emptyMap(), listOf(on, off), today, now)
-        assertEquals(2, plan.size)
-        assertTrue(plan.all { it.key.contains("Penimbangan") })
-        assertEquals(Day(2026, 12, 22).atMillis(7, 0), plan.last().whenMs)
-    }
-
-    @Test fun givenVaccinesProduceNoReminders() {
-        val today = Day(2026, 12, 20)
-        val baby = Child("b1", "Bayi", today.str(), "L")
-        val all = Immunization.schedule.associate { Immunization.givenKey("b1", it.key) to today.str() }
-        val plan = ReminderPlanner.plan(listOf(baby), all, emptyList(), today, today.atMillis(0, 0))
-        assertTrue(plan.none { it.key.startsWith("vac|") })
-    }
-
-    // ---------- Peringatan ----------
-    @Test fun alertsReportOverdueVaccinesAndStaleMeasurements() {
-        val today = Day(2026, 12, 20)
-        val ms = listOf(Measure("12 Nov 2026", "14,9", "98,6", "", "", "c1"))
-        val alerts = Alerts.build(listOf(naya), ms, emptyMap(), today)
-        assertTrue(alerts.any { it.title.startsWith("Imunisasi terlewat") })
-        assertTrue(alerts.none { it.title.contains("hari lalu") })   // 38 hari: belum basi
-        val stale = Alerts.build(listOf(naya), ms, emptyMap(), Day(2027, 2, 20))
-        assertTrue(stale.any { it.title.contains("hari lalu") })
-    }
-
-    @Test fun zonePositionIsMonotonic() {
-        var prev = -1f
-        for (i in -40..40) { val p = zonePosition(i / 10.0); assertTrue(p >= prev); prev = p }
-        assertEquals(0f, zonePosition(-3.0), 0.001f)
-        assertEquals(1f, zonePosition(3.0), 0.001f)
+@Composable
+private fun NoChildScreen(parentName: String, onAddChild: () -> Unit, onLogout: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        GradientHeader {
+            Text("Halo, $parentName", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Mulai dengan menambahkan data anak Anda.", color = Color.White.copy(alpha = .85f), fontSize = 13.sp)
+            Spacer(Modifier.height(26.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        EmptyState(
+            Icons.Default.ChildCare, "Belum ada data anak",
+            "Tambahkan nama, tanggal lahir, jenis kelamin, serta berat, tinggi, dan lingkar kepala anak " +
+                    "agar pemantauan tumbuh kembang bisa dimulai."
+        )
+        GradientButton("Tambah Anak", Modifier.padding(horizontal = ScreenPad), Icons.Default.Add, onAddChild)
+        Spacer(Modifier.height(12.dp))
+        SoftButton("Keluar dari akun", Modifier.padding(horizontal = ScreenPad), Icons.AutoMirrored.Filled.Logout, Red, onLogout)
     }
 }

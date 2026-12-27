@@ -1,5 +1,6 @@
 package com.sehatkeluarga.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -46,6 +47,14 @@ fun BgnAdminApp(store: ServiceStore, officer: String, onLogout: () -> Unit) {
     var openChild by remember { mutableStateOf<Child?>(null) }
     var showAddChild by remember { mutableStateOf(false) }
     val children = remember(version) { store.loadChildren() }
+
+    if (showAddChild) {
+        BackHandler { showAddChild = false }
+    } else if (openChild != null) {
+        BackHandler { openChild = null }
+    } else if (page != "Beranda") {
+        BackHandler { page = "Beranda" }
+    }
 
     Scaffold(
         containerColor = Bg,

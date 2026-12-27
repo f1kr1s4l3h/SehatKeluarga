@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -33,6 +34,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
+        Who.reader = { name ->
+            assets.open("who/$name").bufferedReader().use { it.readText() }
+        }
         setContent { SehatKeluargaApp(this) }
     }
 }
@@ -89,6 +93,18 @@ private fun ParentApp(store: ServiceStore, parentName: String, onLogout: () -> U
     val allMeasures = remember(children, version) { children.flatMap { store.loadMeasures(it.id) } }
     val alerts = remember(children, allMeasures, given, version) { Alerts.build(children, allMeasures, given, Day.today()) }
     val plan = remember(version, child?.id) { child?.let { store.loadPlan(it.id) } }
+
+    if (editingChild != null) {
+        BackHandler { editingChild = null }
+    } else if (showAddChild) {
+        BackHandler { showAddChild = false }
+    } else if (showAdd) {
+        BackHandler { showAdd = false }
+    } else if (servicePage != null) {
+        BackHandler { servicePage = null }
+    } else if (page != "Beranda") {
+        BackHandler { page = "Beranda" }
+    }
 
     Scaffold(
         containerColor = Bg,
